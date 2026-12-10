@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>電車時刻</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="電車時刻">
+<meta name="theme-color" content="#1c1b1a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1c1b1a; --paper:#f2ede2; --amber:#e8a33d; --amber-dim:#c9852a;
+    --teal:#3f6e6e; --line:#3a3835; --ok:#5f9e6b; --err:#c9584a; --mute:#7a7364;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--ink);color:var(--paper);font-family:'IBM Plex Mono',monospace;min-height:100vh;padding:28px 16px 60px;border-top:6px solid var(--amber);}
+  .wrap{max-width:720px;margin:0 auto;}
+  .eyebrow{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--amber);margin-bottom:8px;}
+  h1{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:clamp(28px,7vw,38px);margin:0 0 6px;}
+  .sub{color:#b9b3a4;font-size:13px;line-height:1.6;}
+  .sprocket{display:flex;gap:6px;margin:18px 0 22px;}
+  .sprocket span{width:8px;height:8px;border-radius:1px;background:var(--line);}
+  .tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;}
+  .tab{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:14px;padding:10px 14px;border-radius:4px;border:1px solid var(--line);background:transparent;color:#b9b3a4;cursor:pointer;}
+  .tab.active{background:var(--paper);color:var(--ink);border-color:var(--paper);}
+  .panel{background:var(--paper);color:var(--ink);border-radius:4px;padding:20px;margin-bottom:16px;}
+  .panel-label{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:12px;letter-spacing:.06em;color:var(--teal);margin-bottom:12px;display:flex;align-items:center;gap:8px;}
+  .panel-label::before{content:'';width:14px;height:1px;background:var(--teal);}
+  .daytype{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;align-items:center;}
+  .chip{font-family:'IBM Plex Mono',monospace;font-size:12px;padding:6px 12px;border-radius:999px;border:1px solid #c9c0ad;background:transparent;color:var(--ink);cursor:pointer;}
+  .chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+  .next{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:6px;}
+  .next .time{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:clamp(46px,14vw,72px);line-height:1;}
+  .next .left{font-size:18px;font-weight:500;color:var(--amber-dim);}
+  .next .left.soon{color:var(--err);}
+  .meta{font-size:12px;color:var(--mute);margin-bottom:14px;}
+  .upcoming{display:flex;flex-direction:column;gap:1px;background:#d8d0be;border-radius:4px;overflow:hidden;}
+  .upcoming .row{background:var(--paper);display:flex;justify-content:space-between;padding:10px 14px;font-size:15px;}
+  .upcoming .row small{color:var(--mute);font-size:12px;}
+  .empty{font-size:13px;color:var(--mute);line-height:1.7;}
+  .btn{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:13px;padding:10px 18px;border-radius:3px;border:none;cursor:pointer;background:var(--amber-dim);color:var(--ink);}
+  .btn.secondary{background:transparent;border:1px solid var(--ink);}
+  .btn.danger{background:transparent;border:1px solid var(--err);color:var(--err);}
+  .actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
+  .field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;}
+  .field label{font-size:11px;letter-spacing:.06em;color:var(--mute);}
+  input[type=text],textarea{font-family:'IBM Plex Mono',monospace;font-size:14px;padding:8px 10px;border:1px solid #c9c0ad;border-radius:3px;background:#fff;color:var(--ink);width:100%;}
+  textarea{min-height:130px;resize:vertical;line-height:1.5;}
+  .note{font-size:11.5px;color:var(--mute);line-height:1.7;margin-top:6px;}
+  .count{font-size:11.5px;color:var(--teal);}
+  details{margin-top:6px;}
+  summary{cursor:pointer;font-size:12px;color:var(--teal);}
+  footer{margin-top:24px;font-size:11px;color:var(--mute);line-height:1.7;}
+  [hidden]{display:none !important;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Local / No Upload</div>
+    <h1>電車時刻</h1>
+    <p class="sub">よく乗る駅・方面の時刻表を登録しておくと、いまから乗れる次の電車がすぐ分かります。データはこの端末のブラウザの中にだけ保存されます。</p>
+    <div class="sprocket"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  </header>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="panel" id="viewPanel">
+    <div class="panel-label">次の電車</div>
+    <div class="daytype" id="dayChips">
+      <button class="chip" data-d="auto">自動</button>
+      <button class="chip" data-d="weekday">平日</button>
+      <button class="chip" data-d="holiday">土休日</button>
+      <span class="meta" id="dayInfo" style="margin:0 0 0 6px"></span>
+    </div>
+    <div id="nextArea"></div>
+    <div class="actions">
+      <button class="btn secondary" id="editBtn">この路線を編集</button>
+      <button class="btn secondary" id="newBtn">路線を追加</button>
+    </div>
+  </div>
+
+  <div class="panel" id="editPanel" hidden>
+    <div class="panel-label">路線の登録・編集</div>
+    <div class="field">
+      <label for="nameIn">名前（例：〇〇駅 → △△方面）</label>
+      <input type="text" id="nameIn" maxlength="40">
+    </div>
+    <div class="field">
+      <label for="wdIn">平日の時刻</label>
+      <textarea id="wdIn" placeholder="6:05 6:20 6:38&#10;または1行ごとに「6 05 20 38」（時 分 分 分）"></textarea>
+      <div class="count" id="wdCount"></div>
+    </div>
+    <div class="field">
+      <label for="hdIn">土休日の時刻（平日と同じなら空でOK）</label>
+      <textarea id="hdIn"></textarea>
+      <div class="count" id="hdCount"></div>
+    </div>
+    <div class="note">書き方は3通り、混ぜてもOKです。<br>
+      ① <b>6:05 6:20 6:38</b>（スペース・改行・カンマ区切り）<br>
+      ② <b>6時05分</b><br>
+      ③ 時刻表のまま <b>6 05 20 38</b>（行の頭が時、あとが分）<br>
+      深夜は <b>24:10</b> のように24時以降で書けます。</div>
+    <div class="actions">
+      <button class="btn" id="saveBtn">保存</button>
+      <button class="btn secondary" id="cancelBtn">キャンセル</button>
+      <button class="btn danger" id="delBtn">この路線を削除</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-label">バックアップ</div>
+    <details>
+      <summary>書き出し・読み込み（機種変更やバックアップ用）</summary>
+      <div class="field" style="margin-top:10px">
+        <textarea id="backupBox" placeholder="ここに書き出されます／貼り付けて読み込み"></textarea>
+      </div>
+      <div class="actions" style="margin-top:0">
+        <button class="btn secondary" id="exportBtn">書き出す</button>
+        <button class="btn secondary" id="importBtn">読み込む（いまのデータは置き換わります）</button>
+      </div>
+    </details>
+  </div>
+
+  <footer>時刻表は鉄道会社の公式情報でご確認ください。ダイヤ改正の際は、このツールの時刻を登録し直してください。</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'train-timetable-v1';
+let data = { routes: [], selected: null, day: 'auto' };
+let editingId = null; // null=表示中 / 'new' / 路線id
+
+function load(){
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw){ const d = JSON.parse(raw); if (d && Array.isArray(d.routes)) data = Object.assign(data, d); }
+  } catch(e){}
+}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(data)); } catch(e){} }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function uid(){ return Math.random().toString(36).slice(2, 9); }
+
+/* 時刻の読み取り：0時からの経過分の配列にする */
+function parseTimes(text){
+  const out = new Set();
+  const add = (h, m) => { h = +h; m = +m; if (h >= 0 && h <= 29 && m >= 0 && m <= 59) out.add(h * 60 + m); };
+  String(text || '').replace(/[０-９：]/g, c => c === '：' ? ':' : String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .split(/\n/).forEach(line => {
+      if (/[:時]/.test(line)){
+        const re = /(\d{1,2})\s*[:時]\s*(\d{1,2})/g; let m;
+        while ((m = re.exec(line))) add(m[1], m[2]);
+      } else {
+        const t = line.trim().split(/[\s,、]+/).filter(Boolean);
+        if (t.length >= 2 && /^\d{1,2}$/.test(t[0]) && +t[0] >= 3 && +t[0] <= 29){
+          t.slice(1).forEach(x => { if (/^\d{1,2}$/.test(x)) add(t[0], x); });
+        }
+      }
+    });
+  return [...out].sort((a, b) => a - b);
+}
+function fmt(min){ return Math.floor(min / 60) + ':' + String(min % 60).padStart(2, '0'); }
+function fmtLeft(m){ return m >= 60 ? Math.floor(m / 60) + '時間' + (m % 60) + '分' : m + '分'; }
+function timesToText(arr){ return (arr || []).map(fmt).join(' '); }
+
+/* 平日／土休日（祝日は自動判定しないので、必要なら「土休日」を手動で選ぶ） */
+function currentDayType(){
+  if (data.day === 'weekday' || data.day === 'holiday') return data.day;
+  const w = new Date().getDay();
+  return (w === 0 || w === 6) ? 'holiday' : 'weekday';
+}
+
+function renderTabs(){
+  $('tabs').innerHTML = data.routes.map(r =>
+    `<button class="tab ${r.id === data.selected ? 'active' : ''}" data-id="${r.id}">${esc(r.name)}</button>`).join('');
+  $('tabs').querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
+    data.selected = b.dataset.id; save(); render();
+  }));
+}
+function renderNext(){
+  const area = $('nextArea');
+  const r = data.routes.find(x => x.id === data.selected);
+  $('dayChips').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.d === data.day));
+  const dt = currentDayType();
+  $('dayInfo').textContent = (dt === 'weekday' ? '平日' : '土休日') + 'ダイヤで表示中';
+  if (!r){
+    area.innerHTML = '<div class="empty">まだ路線がありません。下の「路線を追加」から、乗る駅・方面と時刻を登録してください。</div>';
+    $('editBtn').hidden = true;
+    return;
+  }
+  $('editBtn').hidden = false;
+  const times = (dt === 'holiday' && r.holiday && r.holiday.length) ? r.holiday : r.weekday;
+  if (!times || !times.length){
+    area.innerHTML = '<div class="empty">この路線に時刻が登録されていません。「この路線を編集」から登録してください。</div>';
+    return;
+  }
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const upcoming = times.filter(t => t >= nowMin);
+  if (!upcoming.length){
+    area.innerHTML = `<div class="next"><div class="time">—</div></div>
+      <div class="meta">今日の電車はもうありません。（始発：${fmt(times[0])}）</div>`;
+    return;
+  }
+  const n = upcoming[0], left = n - nowMin;
+  area.innerHTML = `
+    <div class="next"><div class="time">${fmt(n)}</div>
+      <div class="left ${left <= 5 ? 'soon' : ''}">${left === 0 ? 'まもなく発車' : 'あと ' + fmtLeft(left)}</div></div>
+    <div class="meta">${esc(r.name)}</div>
+    <div class="upcoming">${upcoming.slice(1, 6).map(t =>
+      `<div class="row"><span>${fmt(t)}</span><small>あと${fmtLeft(t - nowMin)}</small></div>`).join('')}</div>`;
+}
+function render(){
+  const editing = editingId !== null;
+  $('viewPanel').hidden = editing;
+  $('editPanel').hidden = !editing;
+  $('tabs').hidden = editing;
+  if (!editing){ renderTabs(); renderNext(); }
+}
+
+function openEdit(id){
+  editingId = id;
+  const r = id === 'new' ? { name: '', weekday: [], holiday: [] } : data.routes.find(x => x.id === id);
+  $('nameIn').value = r.name;
+  $('wdIn').value = timesToText(r.weekday);
+  $('hdIn').value = timesToText(r.holiday);
+  $('delBtn').hidden = id === 'new';
+  updateCounts();
+  render();
+  window.scrollTo(0, 0);
+}
+function updateCounts(){
+  $('wdCount').textContent = parseTimes($('wdIn').value).length + '本を読み取りました';
+  $('hdCount').textContent = parseTimes($('hdIn').value).length + '本を読み取りました';
+}
+$('wdIn').addEventListener('input', updateCounts);
+$('hdIn').addEventListener('input', updateCounts);
+$('saveBtn').addEventListener('click', () => {
+  const name = $('nameIn').value.trim() || '名前なし';
+  const weekday = parseTimes($('wdIn').value), holiday = parseTimes($('hdIn').value);
+  if (editingId === 'new'){
+    const r = { id: uid(), name, weekday, holiday };
+    data.routes.push(r); data.selected = r.id;
+  } else {
+    Object.assign(data.routes.find(x => x.id === editingId), { name, weekday, holiday });
+  }
+  editingId = null; save(); render();
+});
+$('cancelBtn').addEventListener('click', () => { editingId = null; render(); });
+$('delBtn').addEventListener('click', () => {
+  if (!confirm('この路線を削除します。よろしいですか？')) return;
+  data.routes = data.routes.filter(x => x.id !== editingId);
+  data.selected = data.routes.length ? data.routes[0].id : null;
+  editingId = null; save(); render();
+});
+$('editBtn').addEventListener('click', () => { if (data.selected) openEdit(data.selected); });
+$('newBtn').addEventListener('click', () => openEdit('new'));
+$('dayChips').querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+  data.day = c.dataset.d; save(); renderNext();
+}));
+
+$('exportBtn').addEventListener('click', () => { $('backupBox').value = JSON.stringify(data); $('backupBox').select(); });
+$('importBtn').addEventListener('click', () => {
+  try {
+    const d = JSON.parse($('backupBox').value);
+    if (!d || !Array.isArray(d.routes)) throw 0;
+    if (!confirm('いまのデータをこの内容で置き換えます。よろしいですか？')) return;
+    data = { routes: d.routes, selected: d.selected || (d.routes[0] && d.routes[0].id) || null, day: d.day || 'auto' };
+    save(); render();
+  } catch(e){ alert('読み込めませんでした。書き出した内容をそのまま貼り付けてください。'); }
+});
+
+load();
+if (!data.selected && data.routes.length) data.selected = data.routes[0].id;
+render();
+setInterval(() => { if (editingId === null) renderNext(); }, 20000);
+</script>
+</body>
+</html>
