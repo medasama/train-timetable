@@ -164,10 +164,13 @@ async function loadStatus(){
     const j=await r.json();
     // JR
     if(j.jr&&j.jr.ok){
-      const k=j.jr.kobe, q=j.jr.kyoto;
-      if(k){ lineStatus.jr={level:'ng',msg:'JR神戸線：'+k.status+(k.section?'（'+k.section+'）':'')+(k.cause?' '+k.cause:'')}; setInfo('jr','ng','⚠️',k.status+(k.section?' '+k.section:'')); }
-      else if(q){ lineStatus.jr={level:'warn',msg:'JR京都線で'+q.status+(q.section?'（'+q.section+'）':'')+'：京都方面からの直通列車に影響の可能性'}; setInfo('jr','warn','⚠️','京都線で'+q.status); }
-      else { lineStatus.jr=null; setInfo('jr','ok','✅','平常運転'); }
+      const k=j.jr.kobe, q=j.jr.kyoto, dl=j.jr.delay;
+      const maxAll=dl?Math.max(dl.kobe.max,dl.osaka.max):0;
+      lineStatus.jr={line:k, kyoto:q, delay:dl};
+      if(k) setInfo('jr','ng','⚠️',k.status+(maxAll>0?' 最大'+maxAll+'分':(k.section?' '+k.section:'')));
+      else if(maxAll>=5) setInfo('jr','warn','⚠️','最大'+maxAll+'分の遅れ');
+      else if(q) setInfo('jr','warn','⚠️','京都線で'+q.status);
+      else setInfo('jr','ok','✅','平常運転');
     } else { lineStatus.jr=null; setInfo('jr','','⚠️','取得できません'); }
     // 阪急
     if(j.hk&&j.hk.ok){
@@ -267,6 +270,25 @@ function selectLeg(id){
   render();
 }
 
+// 選んだ区間の遅延のお知らせ（JRは方向別の遅れの目安つき）
+const JR_DIR={jr_ash_sno:'kobe', jr_osk_ash:'kobe', jr_sno_ash:'osaka', jr_ash_osk:'osaka'};
+function alertFor(leg){
+  const ls=lineStatus[leg.sec]; if(!ls) return null;
+  if(leg.sec==='hk') return {level:ls.level, msg:ls.msg, sub:''};
+  const dkey=JR_DIR[leg.id], d=ls.delay?ls.delay[dkey]:null;
+  const dname=dkey==='kobe'?'神戸方面':'大阪方面';
+  let dtxt='';
+  if(d&&d.n){ dtxt = d.max>0 ? dname+'は最大'+d.max+'分遅れ（大阪〜三ノ宮を走る'+d.n+'本中、5分以上が'+d.late5+'本）' : dname+'は今のところ遅れなし（'+d.n+'本）'; }
+  const sub = d&&d.n ? '列車走行位置からの目安。' : '';
+  if(ls.line){
+    const k=ls.line;
+    return {level:'ng', msg:'JR神戸線：'+k.status+(k.section?'（'+k.section+'）':'')+(k.cause?' '+k.cause:'')+(dtxt?'<br>'+dtxt:''), sub};
+  }
+  if(d&&d.max>=5) return {level:'warn', msg:dtxt, sub};
+  if(ls.kyoto) return {level:'warn', msg:'JR京都線で'+ls.kyoto.status+(ls.kyoto.section?'（'+ls.kyoto.section+'）':'')+'：京都方面からの直通列車に影響の可能性', sub:''};
+  return null;
+}
+
 function clearLeg(){
   selected=null; lastUp=[];
   document.querySelectorAll('.leg-btn').forEach(b=>b.classList.remove('active'));
@@ -307,8 +329,8 @@ function render(){
   const best=up.find(r=>r.a===bestA);
 
   let html=closeRow;
-  const ls=lineStatus[leg.sec];
-  if(ls) html+='<div class="delay-alert'+(ls.level==='warn'?' warn':'')+'">⚠️ '+ls.msg+'<br><span style="font-weight:normal;font-size:12px">下の時刻は時刻表どおりです</span></div>';
+  const al=alertFor(leg);
+  if(al) html+='<div class="delay-alert'+(al.level==='warn'?' warn':'')+'">⚠️ '+al.msg+'<br><span style="font-weight:normal;font-size:12px">'+al.sub+'下の時刻は時刻表どおりです</span></div>';
   if(best){
     const wait=best.d-min;
     html+='<div class="best" onclick="pinTrain('+up.indexOf(best)+')"><div class="lbl">いちばん早く'+leg.arrAt+'に着く電車</div>'+
