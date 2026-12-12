@@ -351,7 +351,6 @@ function alertFor(leg){
     return {level:lv, msg:'JR神戸線：'+k.status+(k.section?'（'+k.section+'）':'')+(k.cause?' '+k.cause:'')+(dtxt?'<br>'+dtxt:''), sub, extra};
   }
   if(d&&d.max>=DELAY_SHOW) return {level:delayLevel(d.max), msg:dtxt, sub:'JRの運行情報は出ていません。'+sub, extra};
-  if(d&&d.max>=3) return {level:'calm', msg:'数分程度の遅れあり（最大'+d.max+'分）', sub:'JRの運行情報は出ていません。', extra:''};
   if(ls.kyoto) return {level:'soft', msg:'JR京都線で'+ls.kyoto.status+(ls.kyoto.section?'（'+ls.kyoto.section+'）':'')+'：京都方面からの直通列車に影響の可能性', sub:'', extra:''};
   return null;
 }
