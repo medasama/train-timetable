@@ -11,7 +11,7 @@
   :root{
     --bg:#f4f6f8; --card:#fff; --text:#1b1f24; --muted:#6b7280;
     --red:#c01c28; --green:#1b7a3d; --blue-dark:#12406e;
-    --jr-blue:#0068b7; --hankyu:#6a3fa0;
+    --jr-blue:#0068b7; --hankyu:#6b1f22;
   }
   *{box-sizing:border-box;}
   html,body{height:100%;}
@@ -40,7 +40,8 @@
   .section{border-radius:20px;padding:0 10px 6px;margin-top:14px;border:1.5px solid var(--sec-line);
     background:linear-gradient(180deg,var(--sec-bg) 0%,#fff 85%);box-shadow:0 6px 14px var(--sec-shadow),0 1px 2px rgba(0,0,0,0.06);overflow:hidden;}
   .section.jr{--sec-color:var(--jr-blue);--sec-dark:#004f8c;--sec-bg:#e6f0fa;--sec-line:#bfd6ee;--sec-shadow:rgba(0,104,183,0.14);--btn-edge:#a9c6e4;}
-  .section.hk{--sec-color:var(--hankyu);--sec-dark:#50297e;--sec-bg:#f1ebf8;--sec-line:#d6c7ea;--sec-shadow:rgba(106,63,160,0.14);--btn-edge:#cbb8e3;}
+  .section.hk{--sec-color:var(--hankyu);--sec-dark:#4a1314;--sec-bg:#f7efed;--sec-line:#e3cdca;--sec-shadow:rgba(107,31,34,0.14);--btn-edge:#d8b8b4;}
+  .section.hk .section-head{border-top:5px solid #e8dcc0;}
   .section-head{display:flex;flex-direction:column;align-items:center;margin:0 -10px 6px;padding:10px 0 9px;
     background:linear-gradient(180deg,var(--sec-color),var(--sec-dark));color:#fff;box-shadow:inset 0 -2px 0 rgba(0,0,0,0.12);}
   .section-head .badge-icon{width:44px;height:44px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;color:var(--sec-color);box-shadow:0 2px 4px rgba(0,0,0,0.2);}
@@ -126,12 +127,12 @@
   .no-train{text-align:center;padding:20px;background:var(--card);border-radius:16px;color:var(--muted);font-size:14px;}
   .tr{cursor:pointer;-webkit-tap-highlight-color:transparent;}
   .tr.pinned-row.jr{background:#e6f0fa;}
-  .tr.pinned-row.hk{background:#f1ebf8;}
+  .tr.pinned-row.hk{background:#f7efed;}
   .tap-hint{text-align:center;font-size:11px;color:var(--muted);margin-top:6px;}
   #pinned:empty{display:none;}
   .pin-card{background:var(--green);color:#fff;border-radius:16px;padding:12px 14px;margin-bottom:12px;box-shadow:0 3px 8px rgba(0,0,0,0.18);}
   .pin-card.jr{background:var(--jr-blue);}
-  .pin-card.hk{background:var(--hankyu);}
+  .pin-card.hk{background:linear-gradient(180deg,#76262a,#5c1a1b);border-top:4px solid #e8dcc0;}
   .pin-card .tag{box-shadow:0 0 0 1.5px #fff;}
   .pin-card .top{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:bold;}
   .pin-card .off{background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.6);color:#fff;border-radius:12px;padding:4px 12px;font-size:12px;font-weight:bold;cursor:pointer;}
