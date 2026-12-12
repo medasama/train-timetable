@@ -225,7 +225,7 @@ function renderPinned(min,day){
   }
   if(!pinned){ box.innerHTML=''; return; }
   const leg=LEGS.find(l=>l.id===pinned.leg);
-  box.innerHTML='<div class="pin-card '+leg.sec+'"><div class="top"><span>🚃 乗車中</span><button class="off" onclick="unpin()">解除</button></div>'+
+  box.innerHTML='<div class="pin-card '+leg.sec+'"><div class="top"><span id="pinLabel"></span><button class="off" onclick="unpin()">解除</button></div>'+
     '<div class="ln">'+typeTag(leg.sec,pinned.ty)+'<span>'+fmt(pinned.d)+' '+leg.from+'発'+(pinned.dest?'（'+pinned.dest+'行）':'')+'</span></div>'+
     (pinned.a!=null?'<div class="arr">'+leg.arrAt+' '+fmt(pinned.a)+(pinned.est?' 頃':'')+' 着</div>':'<div class="arr">→ '+leg.to+'</div>')+
     '<div class="left" id="pinLeft"></div></div>';
@@ -245,6 +245,9 @@ function tickPinned(){
   const el=document.getElementById('pinLeft'); if(!el||!pinned) return;
   const now=serviceSec();
   const toDep=pinned.d*60-now;
+  // 電車が来る（発車時刻）までは「乗る電車」、それ以降は「乗車中」
+  const lb=document.getElementById('pinLabel');
+  if(lb) lb.textContent = toDep>0 ? '🕒 乗る電車' : '🚃 乗車中';
   let t='';
   if(toDep>0) t='電車到着まで あと '+fmtLeft(toDep);
   else if(pinned.a!=null){
@@ -422,7 +425,7 @@ function render(){
         (notes.length?' <span class="note">'+notes.join('／')+'</span>':'')+(r.irr?' <span class="note">臨時（運転日限定）</span>':'')+'</div></div>'+
       '<div class="right">'+(wait===0?'まもなく':'あと'+wait+'分')+'</div></div>';
   });
-  html+='</div><div class="tap-hint">乗る電車をタップすると「乗車中」として上に固定（もう一度タップで解除）</div>';
+  html+='</div><div class="tap-hint">乗る電車をタップすると上に固定（発車時刻からは「乗車中」に。もう一度タップで解除）</div>';
   res.innerHTML=html;
 }
 
