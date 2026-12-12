@@ -222,13 +222,33 @@ function renderPinned(min,day){
   }
   if(!pinned){ box.innerHTML=''; return; }
   const leg=LEGS.find(l=>l.id===pinned.leg);
-  let left='';
-  if(min<pinned.d) left='発車まで あと '+(pinned.d-min)+' 分';
-  else if(pinned.a!=null) left = pinned.a>min ? '到着まで あと '+(pinned.a-min)+' 分'+(pinned.est?'（頃）':'') : '到着予定時刻を過ぎました';
   box.innerHTML='<div class="pin-card"><div class="top"><span>🚃 乗車中</span><button class="off" onclick="unpin()">解除</button></div>'+
     '<div class="ln">'+typeTag(leg.sec,pinned.ty)+'<span>'+fmt(pinned.d)+' '+leg.from+'発'+(pinned.dest?'（'+pinned.dest+'行）':'')+'</span></div>'+
     (pinned.a!=null?'<div class="arr">'+leg.arrAt+' '+fmt(pinned.a)+(pinned.est?' 頃':'')+' 着</div>':'<div class="arr">→ '+leg.to+'</div>')+
-    (left?'<div class="left">'+left+'</div>':'')+'</div>';
+    '<div class="left" id="pinLeft"></div></div>';
+  tickPinned();
+}
+// 乗車中カードの残り時間（秒単位で更新）
+function serviceSec(){
+  const n=new Date(); let sec=n.getHours()*3600+n.getMinutes()*60+n.getSeconds();
+  if(n.getHours()<3) sec+=86400;
+  return sec;
+}
+function fmtLeft(sec){
+  const m=Math.floor(sec/60), ss=String(sec%60).padStart(2,'0');
+  return m>=60 ? Math.floor(m/60)+'時間'+(m%60)+'分' : m+'分'+ss+'秒';
+}
+function tickPinned(){
+  const el=document.getElementById('pinLeft'); if(!el||!pinned) return;
+  const now=serviceSec();
+  const toDep=pinned.d*60-now;
+  let t='';
+  if(toDep>0) t='電車到着まで あと '+fmtLeft(toDep);
+  else if(pinned.a!=null){
+    const toArr=pinned.a*60-now;
+    t = toArr>0 ? '到着まで あと '+fmtLeft(toArr)+(pinned.est?'（頃）':'') : '到着予定時刻を過ぎました';
+  }
+  el.textContent=t;
 }
 
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -393,7 +413,14 @@ function render(){
 
 buildButtons();
 render();
-setInterval(render,15000);
+// 分が変わった瞬間に画面全体を更新し、それ以外は毎秒、乗車中カードの残り時間だけ更新する
+let lastRenderMin=Math.floor(Date.now()/60000);
+setInterval(()=>{
+  const m=Math.floor(Date.now()/60000);
+  if(m!==lastRenderMin){ lastRenderMin=m; render(); } else tickPinned();
+},1000);
+// アプリを開き直したときは、すぐに今の時刻で描き直す
+window.addEventListener('focus',()=>{ lastRenderMin=Math.floor(Date.now()/60000); render(); });
 
 // 更新の自動反映：公開中のページが新しくなったら読み込み直す
 // （サーバーのETagを、起動時・画面に戻ったとき・2分ごとに確かめる）
