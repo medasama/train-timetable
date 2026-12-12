@@ -234,6 +234,24 @@ function render(){
 buildButtons();
 render();
 setInterval(render,15000);
+
+// 更新の自動反映：公開中のページが新しくなったら読み込み直す
+// （サーバーのETagを、起動時・画面に戻ったとき・2分ごとに確かめる）
+let pageTag=null;
+async function checkUpdate(){
+  try{
+    const r=await fetch(location.pathname,{method:'HEAD',cache:'no-store'});
+    if(!r.ok) return;
+    const tag=r.headers.get('etag')||r.headers.get('last-modified');
+    if(!tag) return;
+    if(pageTag===null){ pageTag=tag; return; }
+    if(tag!==pageTag) location.reload();
+  }catch(e){}
+}
+checkUpdate();
+setInterval(()=>{ if(document.visibilityState==='visible') checkUpdate(); },120000);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ render(); checkUpdate(); } });
+window.addEventListener('pageshow',e=>{ if(e.persisted){ render(); checkUpdate(); } });
 </script>
 </body>
 </html>
