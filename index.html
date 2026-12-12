@@ -94,6 +94,8 @@
   .info-btn.ok{background:#e8f5ec;color:var(--green);border-color:#9fd3ae;}
   .info-btn.ng{background:var(--red);color:#fff;border-color:var(--red);}
   .info-btn.warn{background:#fff1d6;color:#8a4b00;border-color:#f0b400;}
+  .close-row{display:flex;justify-content:flex-end;margin-bottom:6px;}
+  .close-btn{border:1.5px solid #d9dee3;background:var(--card);border-radius:14px;padding:5px 14px;font-size:12px;font-weight:bold;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent;}
   .delay-alert{background:var(--red);color:#fff;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:bold;margin-bottom:10px;}
   .delay-alert.warn{background:#fff1d6;color:#8a4b00;border:1.5px solid #f0b400;}
   .info-btn.jr{border-left:6px solid var(--jr-blue);}
@@ -259,9 +261,16 @@ function buildButtons(){
 
 function selectLeg(id){
   if(!DATA[id]) return;
+  if(selected===id){ clearLeg(); return; }
   selected=id;
   document.querySelectorAll('.leg-btn').forEach(b=>b.classList.toggle('active',b.dataset.id===id));
   render();
+}
+
+function clearLeg(){
+  selected=null; lastUp=[];
+  document.querySelectorAll('.leg-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('result').innerHTML='<div class="placeholder">↑乗る区間をタップ</div>';
 }
 
 function markNote(leg,r){
@@ -289,14 +298,15 @@ function render(){
   const up=rows.filter(r=>r.d>=min).slice(0,7);
   lastUp=up;
   const res=document.getElementById('result');
-  if(!up.length){ res.innerHTML='<div class="no-train">本日の運転は終了しました</div>'; return; }
+  const closeRow='<div class="close-row"><button class="close-btn" onclick="clearLeg()">✕ 閉じる</button></div>';
+  if(!up.length){ res.innerHTML=closeRow+'<div class="no-train">本日の運転は終了しました</div>'; return; }
 
   // 先着：表示中の電車のうち、到着がいちばん早いもの
   const arrivals=up.filter(r=>r.a!=null);
   const bestA=arrivals.length?Math.min(...arrivals.map(r=>r.a)):null;
   const best=up.find(r=>r.a===bestA);
 
-  let html='';
+  let html=closeRow;
   const ls=lineStatus[leg.sec];
   if(ls) html+='<div class="delay-alert'+(ls.level==='warn'?' warn':'')+'">⚠️ '+ls.msg+'<br><span style="font-weight:normal;font-size:12px">下の時刻は時刻表どおりです</span></div>';
   if(best){
