@@ -2,7 +2,8 @@
 const SRC = {
   jr: 'https://www.train-guide.westjr.co.jp/api/v3/area_kinki_trafficinfo.json',
   jrm: 'https://www.train-guide.westjr.co.jp/api/v3/area_kinki_master.json',
-  hk: 'https://www.hankyu.co.jp/railinfo/',
+  hk: 'https://www.hankyu.co.jp/railinfo/include/page_railinfo.html',
+  hkh: 'https://www.hankyu.co.jp/railinfo/include/header.html',
 };
 module.exports = async (req, res) => {
   const k = req.query.raw;
