@@ -78,10 +78,14 @@
   .no-train{text-align:center;padding:20px;background:var(--card);border-radius:16px;color:var(--muted);font-size:14px;}
   .tr{cursor:pointer;-webkit-tap-highlight-color:transparent;}
   .best{cursor:pointer;-webkit-tap-highlight-color:transparent;}
-  .tr.pinned-row{background:#e8f5ec;}
+  .tr.pinned-row.jr{background:#e6f0fa;}
+  .tr.pinned-row.hk{background:#f1ebf8;}
   .tap-hint{text-align:center;font-size:11px;color:var(--muted);margin-top:6px;}
   #pinned:empty{display:none;}
   .pin-card{background:var(--green);color:#fff;border-radius:16px;padding:12px 14px;margin-bottom:12px;box-shadow:0 3px 8px rgba(0,0,0,0.18);}
+  .pin-card.jr{background:var(--jr-blue);}
+  .pin-card.hk{background:var(--hankyu);}
+  .pin-card .tag{box-shadow:0 0 0 1.5px #fff;}
   .pin-card .top{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:bold;}
   .pin-card .off{background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.6);color:#fff;border-radius:12px;padding:4px 12px;font-size:12px;font-weight:bold;cursor:pointer;}
   .pin-card .ln{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:14px;}
@@ -222,7 +226,7 @@ function renderPinned(min,day){
   }
   if(!pinned){ box.innerHTML=''; return; }
   const leg=LEGS.find(l=>l.id===pinned.leg);
-  box.innerHTML='<div class="pin-card"><div class="top"><span>🚃 乗車中</span><button class="off" onclick="unpin()">解除</button></div>'+
+  box.innerHTML='<div class="pin-card '+leg.sec+'"><div class="top"><span>🚃 乗車中</span><button class="off" onclick="unpin()">解除</button></div>'+
     '<div class="ln">'+typeTag(leg.sec,pinned.ty)+'<span>'+fmt(pinned.d)+' '+leg.from+'発'+(pinned.dest?'（'+pinned.dest+'行）':'')+'</span></div>'+
     (pinned.a!=null?'<div class="arr">'+leg.arrAt+' '+fmt(pinned.a)+(pinned.est?' 頃':'')+' 着</div>':'<div class="arr">→ '+leg.to+'</div>')+
     '<div class="left" id="pinLeft"></div></div>';
@@ -399,7 +403,7 @@ function render(){
     if(later){ for(let k=notes.length-1;k>=0;k--){ if(notes[k].includes('後の')) notes.splice(k,1); } notes.push(fmt(later.d)+'発の'+later.ty+'が先着'); }
     const dest=(r.to||leg.defDest);
     const isPin=pinned&&pinned.leg===leg.id&&pinned.d===r.d;
-    html+='<div class="tr'+(i===0?' first':'')+(later?' overtaken':'')+(isPin?' pinned-row':'')+'" onclick="pinTrain('+i+')">'+
+    html+='<div class="tr'+(i===0?' first':'')+(later?' overtaken':'')+(isPin?' pinned-row '+leg.sec:'')+'" onclick="pinTrain('+i+')">'+
       '<div class="t">'+fmt(r.d)+'</div>'+
       '<div class="info"><div class="line1">'+typeTag(leg.sec,r.ty)+(r.sub?'<span class="tag sub">'+r.sub+'</span>':'')+
         '<span>'+(dest?dest+'行':'')+'</span>'+(r===best?'<span class="tag best-tag">先着</span>':'')+'</div>'+
