@@ -87,6 +87,11 @@
   .pin-card .ln{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:14px;}
   .pin-card .arr{font-size:26px;font-weight:bold;margin-top:4px;}
   .pin-card .left{font-size:15px;font-weight:bold;}
+  .info-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+  .info-btn{display:block;text-align:center;text-decoration:none;font-size:13px;font-weight:bold;padding:9px 4px;border-radius:12px;background:#fff7e0;color:#8a4b00;border:1.5px solid #f0b400;-webkit-tap-highlight-color:transparent;}
+  .info-btn .ic{margin-right:4px;}
+  .info-btn.jr{border-left:6px solid var(--jr-blue);}
+  .info-btn.hk{border-left:6px solid var(--hankyu);}
   .foot{margin-top:18px;flex:0 0 auto;font-size:11px;color:var(--muted);line-height:1.6;}
   .foot a{color:var(--muted);}
 </style>
@@ -99,13 +104,17 @@
 </div>
 <div class="clock" id="clock">--:--</div>
 
+<div class="info-row">
+  <a class="info-btn jr" href="https://trafficinfo.westjr.co.jp/kinki.html" target="_blank" rel="noopener"><span class="ic">⚠️</span>JR 運行情報</a>
+  <a class="info-btn hk" href="https://www.hankyu.co.jp/railinfo/" target="_blank" rel="noopener"><span class="ic">⚠️</span>阪急 運行情報</a>
+</div>
 <div id="pinned"></div>
 <div id="buttons"></div>
 <div class="result" id="result"><div class="placeholder">↑乗る区間をタップ</div></div>
 
 <div class="foot">
   JR：2026年10月3日改正ダイヤ（JRおでかけネット、2026年12月取得）／阪急：駅時刻表PDF（2026年12月取得）<br>
-  遅延・運休は反映されません：<a href="https://trafficinfo.westjr.co.jp/kinki.html" target="_blank" rel="noopener">JR西日本 運行情報</a>／<a href="https://www.hankyu.co.jp/railinfo/" target="_blank" rel="noopener">阪急 運行情報</a>
+  遅延・運休は反映されません。上の「運行情報」で確認してください。
 </div>
 
 <script>
