@@ -39,6 +39,9 @@
   .section-head{display:flex;flex-direction:column;align-items:center;margin:16px 0 8px;}
   .section-head .train-icon{width:34px;height:34px;display:block;}
   .section-head .section-name{font-size:14px;font-weight:bold;margin-top:2px;letter-spacing:0.05em;}
+  .home-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:2px;}
+  .home-row .home-icon{grid-column:1;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11px;color:var(--green);font-weight:bold;}
+  .home-row .home-icon svg{width:36px;height:36px;display:block;}
   .route-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;}
   .leg-btn{background:var(--card);border:2px solid #d9dee3;border-radius:14px;padding:12px 6px;text-align:center;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.06);-webkit-tap-highlight-color:transparent;}
   .leg-btn .from{font-size:16px;font-weight:bold;}
@@ -284,6 +287,16 @@ function toggleOverride(){
   render();
 }
 
+// 自宅のマーク（バス時刻ツールと同じ絵柄）
+const HOME_ICON='<div class="home-row"><div class="home-icon"><svg viewBox="0 0 48 48" aria-hidden="true">'+
+  '<rect x="8" y="16" width="32" height="28" rx="1.5" fill="#ffffff" stroke="#c9cfd6" stroke-width="1.5"/>'+
+  '<polygon points="5,18 24,6 43,18" fill="#2f9e52"/>'+
+  '<rect x="21" y="34" width="6" height="10" fill="#c9cfd6"/>'+
+  '<rect x="12" y="21" width="4" height="4" fill="#a9c9e8"/><rect x="20" y="21" width="4" height="4" fill="#a9c9e8"/>'+
+  '<rect x="28" y="21" width="4" height="4" fill="#a9c9e8"/><rect x="12" y="28" width="4" height="4" fill="#a9c9e8"/>'+
+  '<rect x="32" y="21" width="4" height="4" fill="#a9c9e8"/><rect x="32" y="28" width="4" height="4" fill="#a9c9e8"/>'+
+  '</svg>自宅</div></div>';
+
 // 電車の正面のマーク（色は路線色を引き継ぐ）
 const TRAIN_ICON='<svg class="train-icon" viewBox="0 0 48 48" aria-hidden="true">'+
   '<rect x="9" y="4" width="30" height="34" rx="9" fill="currentColor"/>'+
@@ -297,7 +310,7 @@ function buildButtons(){
   const secName={jr:'JR神戸線',hk:'阪急神戸線'}, secColor={jr:'var(--jr-blue)',hk:'var(--hankyu)'};
   let html='';
   ['jr','hk'].forEach(sec=>{
-    html+='<div class="section"><div class="section-head" style="color:'+secColor[sec]+'">'+TRAIN_ICON+'<div class="section-name">'+secName[sec]+'</div></div>';
+    html+='<div class="section"><div class="section-head" style="color:'+secColor[sec]+'">'+TRAIN_ICON+'<div class="section-name">'+secName[sec]+'</div></div>'+HOME_ICON;
     const ls=LEGS.filter(l=>l.sec===sec);
     for(let i=0;i<ls.length;i+=2){
       html+='<div class="route-row">'+[ls[i],ls[i+1]].map(l=>{
