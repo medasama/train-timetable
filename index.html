@@ -36,8 +36,9 @@
   .override-btn{position:absolute;top:0;right:0;border:1.5px solid #d9dee3;background:var(--card);border-radius:14px;padding:6px 12px;font-size:12px;font-weight:bold;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent;}
   .override-btn.on{background:var(--red);color:#fff;border-color:var(--red);}
 
-  .section-title{font-size:13px;font-weight:bold;margin:14px 2px 6px;display:flex;align-items:center;gap:6px;}
-  .section-title .dot{width:10px;height:10px;border-radius:3px;display:inline-block;}
+  .section-head{display:flex;flex-direction:column;align-items:center;margin:16px 0 8px;}
+  .section-head .train-icon{width:34px;height:34px;display:block;}
+  .section-head .section-name{font-size:14px;font-weight:bold;margin-top:2px;letter-spacing:0.05em;}
   .route-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;}
   .leg-btn{background:var(--card);border:2px solid #d9dee3;border-radius:14px;padding:12px 6px;text-align:center;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.06);-webkit-tap-highlight-color:transparent;}
   .leg-btn .from{font-size:16px;font-weight:bold;}
@@ -282,11 +283,20 @@ function toggleOverride(){
   render();
 }
 
+// 電車の正面のマーク（色は路線色を引き継ぐ）
+const TRAIN_ICON='<svg class="train-icon" viewBox="0 0 48 48" aria-hidden="true">'+
+  '<rect x="9" y="4" width="30" height="34" rx="9" fill="currentColor"/>'+
+  '<rect x="14" y="10" width="20" height="12" rx="3" fill="#fff"/>'+
+  '<rect x="19" y="6" width="10" height="2.5" rx="1.25" fill="#fff" opacity="0.7"/>'+
+  '<circle cx="16" cy="30" r="2.6" fill="#fff"/><circle cx="32" cy="30" r="2.6" fill="#fff"/>'+
+  '<path d="M15 38 L11 45 M33 38 L37 45" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>'+
+  '<path d="M8 45 H40" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/></svg>';
+
 function buildButtons(){
   const secName={jr:'JR神戸線',hk:'阪急神戸線'}, secColor={jr:'var(--jr-blue)',hk:'var(--hankyu)'};
   let html='';
   ['jr','hk'].forEach(sec=>{
-    html+='<div class="section"><div class="section-title"><span class="dot" style="background:'+secColor[sec]+'"></span>'+secName[sec]+'</div>';
+    html+='<div class="section"><div class="section-head" style="color:'+secColor[sec]+'">'+TRAIN_ICON+'<div class="section-name">'+secName[sec]+'</div></div>';
     const ls=LEGS.filter(l=>l.sec===sec);
     for(let i=0;i<ls.length;i+=2){
       html+='<div class="route-row">'+[ls[i],ls[i+1]].map(l=>{
