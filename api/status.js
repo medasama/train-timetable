@@ -34,6 +34,10 @@ async function getHK() {
 }
 
 module.exports = async (req, res) => {
+  if (req.query.debug === 'pos' || req.query.debug === 'st') {
+    const u = 'https://www.train-guide.westjr.co.jp/api/v3/kobesanyo' + (req.query.debug === 'st' ? '_st' : '') + '.json';
+    const r = await fetch(u, { headers: UA }); res.setHeader('Cache-Control','no-store'); res.status(200).send(await r.text()); return;
+  }
   const [jr, hk] = await Promise.all([getJR(), getHK()]);
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=60, max-age=0');
