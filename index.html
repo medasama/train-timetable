@@ -76,6 +76,17 @@
   .ty-準特急{background:#fde2e8;color:#e60012;border:1px solid #e60012;}
   .ty-急行{background:#f5d000;color:#111;} .ty-快速-hk{background:#1aa0e0;}
   .no-train{text-align:center;padding:20px;background:var(--card);border-radius:16px;color:var(--muted);font-size:14px;}
+  .tr{cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  .best{cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  .tr.pinned-row{background:#e8f5ec;}
+  .tap-hint{text-align:center;font-size:11px;color:var(--muted);margin-top:6px;}
+  #pinned:empty{display:none;}
+  .pin-card{background:var(--green);color:#fff;border-radius:16px;padding:12px 14px;margin-bottom:12px;box-shadow:0 3px 8px rgba(0,0,0,0.18);}
+  .pin-card .top{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:bold;}
+  .pin-card .off{background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.6);color:#fff;border-radius:12px;padding:4px 12px;font-size:12px;font-weight:bold;cursor:pointer;}
+  .pin-card .ln{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:14px;}
+  .pin-card .arr{font-size:26px;font-weight:bold;margin-top:4px;}
+  .pin-card .left{font-size:15px;font-weight:bold;}
   .foot{margin-top:18px;flex:0 0 auto;font-size:11px;color:var(--muted);line-height:1.6;}
   .foot a{color:var(--muted);}
 </style>
@@ -88,6 +99,7 @@
 </div>
 <div class="clock" id="clock">--:--</div>
 
+<div id="pinned"></div>
 <div id="buttons"></div>
 <div class="result" id="result"><div class="placeholder">↑乗る区間をタップ</div></div>
 
@@ -120,6 +132,39 @@ const HOLIDAYS = new Set([
 
 let manualHoliday = false;
 let selected = null;
+let lastUp = [];
+// 乗車中の電車（端末に保存して、読み込み直しても残す）
+let pinned = null;
+try{ pinned = JSON.parse(localStorage.getItem('pinnedTrain')||'null'); }catch(e){ pinned=null; }
+function savePinned(){ try{ if(pinned) localStorage.setItem('pinnedTrain',JSON.stringify(pinned)); else localStorage.removeItem('pinnedTrain'); }catch(e){} }
+
+function pinTrain(i){
+  const r=lastUp[i]; if(!r) return;
+  const leg=LEGS.find(l=>l.id===selected);
+  const {day}=serviceNow();
+  if(pinned && pinned.leg===leg.id && pinned.d===r.d && pinned.day===ymd(day)){ unpin(); return; }
+  pinned={leg:leg.id, day:ymd(day), d:r.d, a:r.a, est:!!r.est, ty:r.ty, dest:(r.to||leg.defDest)};
+  savePinned(); render();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function unpin(){ pinned=null; savePinned(); render(); }
+
+function renderPinned(min,day){
+  const box=document.getElementById('pinned');
+  if(pinned){
+    const end=(pinned.a!=null?pinned.a:pinned.d+90)+10;
+    if(pinned.day!==ymd(day) || min>end){ pinned=null; savePinned(); }
+  }
+  if(!pinned){ box.innerHTML=''; return; }
+  const leg=LEGS.find(l=>l.id===pinned.leg);
+  let left='';
+  if(min<pinned.d) left='発車まで あと '+(pinned.d-min)+' 分';
+  else if(pinned.a!=null) left = pinned.a>min ? '到着まで あと '+(pinned.a-min)+' 分'+(pinned.est?'（頃）':'') : '到着予定時刻を過ぎました';
+  box.innerHTML='<div class="pin-card"><div class="top"><span>🚃 乗車中</span><button class="off" onclick="unpin()">解除</button></div>'+
+    '<div class="ln">'+typeTag(leg.sec,pinned.ty)+'<span>'+fmt(pinned.d)+' '+leg.from+'発'+(pinned.dest?'（'+pinned.dest+'行）':'')+'</span></div>'+
+    (pinned.a!=null?'<div class="arr">'+leg.arrAt+' '+fmt(pinned.a)+(pinned.est?' 頃':'')+' 着</div>':'<div class="arr">→ '+leg.to+'</div>')+
+    (left?'<div class="left">'+left+'</div>':'')+'</div>';
+}
 
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function isNewYear(d){const m=d.getMonth()+1, day=d.getDate(); return (m===12&&day>=30)||(m===1&&day<=3);}
@@ -190,11 +235,13 @@ function render(){
   let bc=hol?'holiday':'weekday', bt=hol?'土休日ダイヤ':'平日ダイヤ';
   if(manualHoliday&&!auto){bc='manual';bt='手動で土休日ダイヤ';}
   document.getElementById('clock').innerHTML=now.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+' <span class="badge '+bc+'">'+bt+'</span>';
+  renderPinned(min,day);
   if(!selected) return;
 
   const leg=LEGS.find(l=>l.id===selected);
   let rows=DATA[leg.id][hol?'h':'w'].filter(r=>!r.irr||irrOK(day));
   const up=rows.filter(r=>r.d>=min).slice(0,7);
+  lastUp=up;
   const res=document.getElementById('result');
   if(!up.length){ res.innerHTML='<div class="no-train">本日の運転は終了しました</div>'; return; }
 
@@ -206,7 +253,7 @@ function render(){
   let html='';
   if(best){
     const wait=best.d-min;
-    html+='<div class="best"><div class="lbl">いちばん早く'+leg.arrAt+'に着く電車</div>'+
+    html+='<div class="best" onclick="pinTrain('+up.indexOf(best)+')"><div class="lbl">いちばん早く'+leg.arrAt+'に着く電車</div>'+
       '<div class="main"><span class="dep">'+fmt(best.d)+'</span>'+typeTag(leg.sec,best.ty)+
       '<span class="mins">'+(wait===0?'まもなく':'あと '+wait+' 分')+'</span></div>'+
       '<div class="arr">'+leg.arrAt+' '+fmt(best.a)+(best.est?' 頃':'')+' 着</div></div>';
@@ -219,7 +266,8 @@ function render(){
     const notes=markNote(leg,r);
     if(later){ for(let k=notes.length-1;k>=0;k--){ if(notes[k].includes('後の')) notes.splice(k,1); } notes.push(fmt(later.d)+'発の'+later.ty+'が先着'); }
     const dest=(r.to||leg.defDest);
-    html+='<div class="tr'+(i===0?' first':'')+(later?' overtaken':'')+'">'+
+    const isPin=pinned&&pinned.leg===leg.id&&pinned.d===r.d;
+    html+='<div class="tr'+(i===0?' first':'')+(later?' overtaken':'')+(isPin?' pinned-row':'')+'" onclick="pinTrain('+i+')">'+
       '<div class="t">'+fmt(r.d)+'</div>'+
       '<div class="info"><div class="line1">'+typeTag(leg.sec,r.ty)+(r.sub?'<span class="tag sub">'+r.sub+'</span>':'')+
         '<span>'+(dest?dest+'行':'')+'</span>'+(r===best?'<span class="tag best-tag">先着</span>':'')+'</div>'+
@@ -227,7 +275,7 @@ function render(){
         (notes.length?' <span class="note">'+notes.join('／')+'</span>':'')+(r.irr?' <span class="note">臨時（運転日限定）</span>':'')+'</div></div>'+
       '<div class="right">'+(wait===0?'まもなく':'あと'+wait+'分')+'</div></div>';
   });
-  html+='</div>';
+  html+='</div><div class="tap-hint">乗る電車をタップすると「乗車中」として上に固定（もう一度タップで解除）</div>';
   res.innerHTML=html;
 }
 
