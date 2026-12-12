@@ -51,6 +51,18 @@
   .section .leg-btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--btn-edge);}
   .section .leg-btn.active{box-shadow:0 3px 0 var(--sec-dark),0 4px 10px rgba(0,0,0,0.18);}
   .section .leg-btn.active .to{color:#fff;opacity:1;}
+  /* 進行方向：走る電車と、行き先側の「到着」 */
+  .rail .runner{position:absolute;top:50%;left:50%;width:30px;height:16px;margin:-10px 0 0 -15px;z-index:2;color:var(--sec-color);opacity:0;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,0.3));}
+  .rail .runner svg{width:30px;height:16px;display:block;}
+  .route-row.dir-right .rail .runner{animation:runRight 1.6s ease-in-out infinite;}
+  .route-row.dir-left .rail .runner{animation:runLeft 1.6s ease-in-out infinite;}
+  .route-row.dir-left .rail .runner svg{transform:scaleX(-1);}
+  @keyframes runRight{0%{transform:translateX(-26px);opacity:0}20%{opacity:1}80%{opacity:1}100%{transform:translateX(26px);opacity:0}}
+  @keyframes runLeft{0%{transform:translateX(26px);opacity:0}20%{opacity:1}80%{opacity:1}100%{transform:translateX(-26px);opacity:0}}
+  @media (prefers-reduced-motion:reduce){.route-row.dir-right .rail .runner,.route-row.dir-left .rail .runner{animation:none;opacity:1;}}
+  .section .leg-btn.dest{border-color:var(--sec-color);border-style:dashed;}
+  .section .leg-btn.dest::after{content:"到着";position:absolute;top:-9px;right:10px;background:var(--sec-color);color:#fff;font-size:10px;font-weight:bold;padding:1px 8px;border-radius:8px;}
+  .route-row .leg-btn.dest{z-index:3;}
   .home-row{display:grid;grid-template-columns:1fr 30px 1fr;gap:0;margin-bottom:2px;}
   .home-row .home-icon.right{grid-column:3;}
   .home-row .home-icon.kobe{color:#c8202a;}
@@ -356,6 +368,12 @@ const MARK_KOBE={svg:pairSvg(KOBE_SVG,ROOSTER_SVG),label:'神戸',cls:'kobe'};
 const MARK_OSAKA_JR={svg:pairSvg(ROOF_SVG,PARK_SVG),label:'大阪',cls:'osaka'};
 const MARK_UMEDA_HK={svg:pairSvg(HK_PLAT_SVG,WHEEL_SVG),label:'大阪梅田',cls:'umeda'};
 
+// 線路の上を走る小さな電車（横から見た形、色は路線色）
+const RUNNER_SVG='<svg viewBox="0 0 30 16" aria-hidden="true"><rect x="1" y="2" width="26" height="10" rx="3" fill="currentColor"/>'+
+  '<path d="M27 4 Q30 7 27 12 Z" fill="currentColor"/><rect x="4" y="4.5" width="5" height="4" rx="1" fill="#fff"/>'+
+  '<rect x="11" y="4.5" width="5" height="4" rx="1" fill="#fff"/><rect x="18" y="4.5" width="5" height="4" rx="1" fill="#fff"/>'+
+  '<circle cx="7" cy="13.5" r="1.8" fill="#444"/><circle cx="21" cy="13.5" r="1.8" fill="#444"/></svg>';
+
 // 電車の正面のマーク（色は路線色を引き継ぐ）
 const TRAIN_ICON='<svg class="train-icon" viewBox="0 0 48 48" aria-hidden="true">'+
   '<rect x="9" y="4" width="30" height="34" rx="9" fill="currentColor"/>'+
@@ -377,7 +395,7 @@ function buildButtons(){
         const pending=!DATA[l.id];
         return '<div class="leg-btn '+sec+(pending?' pending':'')+'" data-id="'+l.id+'" onclick="selectLeg(\''+l.id+'\')">'+
           '<div class="from">'+l.from+'発</div><div class="to">→ '+l.to+'</div></div>';
-      }).join('<div class="rail"><div class="track"></div></div>')+'</div>';
+      }).join('<div class="rail"><div class="track"></div><div class="runner">'+RUNNER_SVG+'</div></div>')+'</div>';
     }
     html+='</div>';
   });
@@ -389,7 +407,19 @@ function selectLeg(id){
   if(selected===id){ clearLeg(); return; }
   selected=id;
   document.querySelectorAll('.leg-btn').forEach(b=>b.classList.toggle('active',b.dataset.id===id));
+  showDirection(id);
   render();
+}
+// 進行方向の表示：選んだ段の線路に、行き先へ向かって走る電車を出し、行き先側のボタンに「到着」を付ける
+function showDirection(id){
+  document.querySelectorAll('.route-row').forEach(r=>r.classList.remove('dir-right','dir-left'));
+  document.querySelectorAll('.leg-btn').forEach(b=>b.classList.remove('dest'));
+  if(!id) return;
+  const btn=document.querySelector('.leg-btn[data-id="'+id+'"]'); if(!btn) return;
+  const row=btn.closest('.route-row'); const btns=[...row.querySelectorAll('.leg-btn')];
+  const k=btns.indexOf(btn);
+  row.classList.add(k===0?'dir-right':'dir-left');
+  if(btns[1-k]) btns[1-k].classList.add('dest');
 }
 
 // 遅れの大きさ → 色の強さ
@@ -431,6 +461,7 @@ function alertFor(leg){
 function clearLeg(){
   selected=null; lastUp=[];
   document.querySelectorAll('.leg-btn').forEach(b=>b.classList.remove('active'));
+  showDirection(null);
   document.getElementById('result').innerHTML='<div class="placeholder">↑乗る区間をタップ</div>';
 }
 
