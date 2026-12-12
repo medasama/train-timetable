@@ -52,12 +52,9 @@
 
   .result{margin-top:16px;flex:0 0 auto;}
   .placeholder{text-align:center;color:var(--muted);font-size:14px;padding:20px 10px;}
-  .best{background:var(--card);border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.08);margin-bottom:10px;border-left:6px solid var(--red);}
-  .best .lbl{font-size:12px;color:var(--muted);}
-  .best .main{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:4px;}
-  .best .dep{font-size:30px;font-weight:bold;color:var(--red);}
-  .best .mins{font-size:14px;font-weight:bold;color:var(--red);}
-  .best .arr{font-size:14px;margin-top:4px;}
+  .wait-tip{background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:10px;border-left:6px solid var(--red);box-shadow:0 1px 4px rgba(0,0,0,0.08);font-size:14px;font-weight:bold;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  .wait-tip .sub{display:block;font-size:12px;font-weight:normal;color:var(--muted);margin-top:2px;}
+  .wait-tip .dep{color:var(--red);}
   .list{background:var(--card);border-radius:16px;box-shadow:0 1px 4px rgba(0,0,0,0.08);overflow:hidden;}
   .tr{display:grid;grid-template-columns:58px 1fr auto;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid #eef0f2;}
   .tr:last-child{border-bottom:none;}
@@ -68,6 +65,8 @@
   .tr .right{text-align:right;font-size:12px;color:var(--green);font-weight:bold;white-space:nowrap;}
   .tr.first .t{color:var(--red);}
   .tr.overtaken{opacity:0.72;}
+  .tr.best-row{background:#fdf1f1;}
+  .tr.best-row .t{color:var(--red);}
   .tr .note{color:#b25f00;}
   .tag{display:inline-block;padding:1px 7px;border-radius:5px;font-size:12px;font-weight:bold;color:#fff;background:#555;}
   .tag.sub{background:#fff;color:var(--muted);border:1px solid #d9dee3;font-weight:normal;}
@@ -78,7 +77,6 @@
   .ty-急行{background:#f5d000;color:#111;} .ty-快速-hk{background:#1aa0e0;}
   .no-train{text-align:center;padding:20px;background:var(--card);border-radius:16px;color:var(--muted);font-size:14px;}
   .tr{cursor:pointer;-webkit-tap-highlight-color:transparent;}
-  .best{cursor:pointer;-webkit-tap-highlight-color:transparent;}
   .tr.pinned-row.jr{background:#e6f0fa;}
   .tr.pinned-row.hk{background:#f1ebf8;}
   .tap-hint{text-align:center;font-size:11px;color:var(--muted);margin-top:6px;}
@@ -389,31 +387,34 @@ function render(){
   const closeRow='<div class="close-row"><button class="close-btn" onclick="clearLeg()">✕ 閉じる</button></div>';
   if(!up.length){ res.innerHTML=closeRow+'<div class="no-train">本日の運転は終了しました</div>'; return; }
 
-  // 先着：表示中の電車のうち、到着がいちばん早いもの
+  // x が r より「はっきり」先に着くか。どちらかが推定（頃）のときは、1分差以内はほぼ同時とみなす
+  const beats=(x,r)=>x.a!=null&&r.a!=null&&(x.a<r.a)&&((x.est||r.est)?r.a-x.a>=2:true);
+  // 先着：表示中の電車のうち到着がいちばん早いもの。ほぼ同時の電車があれば先着とは言わない
   const arrivals=up.filter(r=>r.a!=null);
   const bestA=arrivals.length?Math.min(...arrivals.map(r=>r.a)):null;
-  const best=up.find(r=>r.a===bestA);
+  let best=up.find(r=>r.a===bestA)||null;
+  if(best && up.some(r=>r!==best&&r.a!=null&&!beats(best,r))) best=null;
 
   let html=closeRow;
   const al=alertFor(leg);
   if(al) html+='<div class="delay-alert '+al.level+'">⚠️ '+al.msg+al.extra+'<div style="font-weight:normal;font-size:12px;margin-top:4px">'+al.sub+'下の時刻は時刻表どおりです</div></div>';
-  if(best){
-    const wait=best.d-min;
-    html+='<div class="best" onclick="pinTrain('+up.indexOf(best)+')"><div class="lbl">いちばん早く'+leg.arrAt+'に着く電車</div>'+
-      '<div class="main"><span class="dep">'+fmt(best.d)+'</span>'+typeTag(leg.sec,best.ty)+
-      '<span class="mins">'+(wait===0?'まもなく':'あと '+wait+' 分')+'</span></div>'+
-      '<div class="arr">'+leg.arrAt+' '+fmt(best.a)+(best.est?' 頃':'')+' 着</div></div>';
+  // 後ろの電車が先着のときだけ、待つかどうかの判断を1行で出す
+  const next=up[0];
+  if(best && best!==next){
+    const gain=(next.a!=null)?next.a-best.a:null;
+    html+='<div class="wait-tip" onclick="pinTrain('+up.indexOf(best)+')"><span class="dep">'+fmt(best.d)+'の'+best.ty+'</span>を待つと'+leg.arrAt+' '+fmt(best.a)+(best.est?'頃':'')+'着'+
+      '<span class="sub">次の'+fmt(next.d)+'発'+next.ty+(gain!=null?'より'+gain+'分早い':'より先に着く')+'</span></div>';
   }
   html+='<div class="list">';
   up.forEach((r,i)=>{
     const wait=r.d-min;
     // 後から出る電車の方が先に着くか
-    const later=up.slice(i+1).find(x=>x.a!=null&&r.a!=null&&x.a<r.a);
+    const later=up.slice(i+1).find(x=>beats(x,r));
     const notes=markNote(leg,r);
     if(later){ for(let k=notes.length-1;k>=0;k--){ if(notes[k].includes('後の')) notes.splice(k,1); } notes.push(fmt(later.d)+'発の'+later.ty+'が先着'); }
     const dest=(r.to||leg.defDest);
     const isPin=pinned&&pinned.leg===leg.id&&pinned.d===r.d;
-    html+='<div class="tr'+(i===0?' first':'')+(later?' overtaken':'')+(isPin?' pinned-row '+leg.sec:'')+'" onclick="pinTrain('+i+')">'+
+    html+='<div class="tr'+(i===0?' first':'')+(later?' overtaken':'')+(r===best&&i>0?' best-row':'')+(isPin?' pinned-row '+leg.sec:'')+'" onclick="pinTrain('+i+')">'+
       '<div class="t">'+fmt(r.d)+'</div>'+
       '<div class="info"><div class="line1">'+typeTag(leg.sec,r.ty)+(r.sub?'<span class="tag sub">'+r.sub+'</span>':'')+
         '<span>'+(dest?dest+'行':'')+'</span>'+(r===best?'<span class="tag best-tag">先着</span>':'')+'</div>'+
