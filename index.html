@@ -90,6 +90,12 @@
   .info-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
   .info-btn{display:block;text-align:center;text-decoration:none;font-size:13px;font-weight:bold;padding:9px 4px;border-radius:12px;background:#fff7e0;color:#8a4b00;border:1.5px solid #f0b400;-webkit-tap-highlight-color:transparent;}
   .info-btn .ic{margin-right:4px;}
+  .info-btn .st{display:block;font-size:11px;font-weight:bold;margin-top:2px;}
+  .info-btn.ok{background:#e8f5ec;color:var(--green);border-color:#9fd3ae;}
+  .info-btn.ng{background:var(--red);color:#fff;border-color:var(--red);}
+  .info-btn.warn{background:#fff1d6;color:#8a4b00;border-color:#f0b400;}
+  .delay-alert{background:var(--red);color:#fff;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:bold;margin-bottom:10px;}
+  .delay-alert.warn{background:#fff1d6;color:#8a4b00;border:1.5px solid #f0b400;}
   .info-btn.jr{border-left:6px solid var(--jr-blue);}
   .info-btn.hk{border-left:6px solid var(--hankyu);}
   .foot{margin-top:18px;flex:0 0 auto;font-size:11px;color:var(--muted);line-height:1.6;}
@@ -105,8 +111,8 @@
 <div class="clock" id="clock">--:--</div>
 
 <div class="info-row">
-  <a class="info-btn jr" href="https://trafficinfo.westjr.co.jp/kinki.html" target="_blank" rel="noopener"><span class="ic">⚠️</span>JR 運行情報</a>
-  <a class="info-btn hk" href="https://www.hankyu.co.jp/railinfo/" target="_blank" rel="noopener"><span class="ic">⚠️</span>阪急 運行情報</a>
+  <a class="info-btn jr" id="infoJR" href="https://trafficinfo.westjr.co.jp/kinki.html" target="_blank" rel="noopener"><span class="ic">⚠️</span>JR 運行情報<span class="st" id="stJR">確認中…</span></a>
+  <a class="info-btn hk" id="infoHK" href="https://www.hankyu.co.jp/railinfo/" target="_blank" rel="noopener"><span class="ic">⚠️</span>阪急 運行情報<span class="st" id="stHK">確認中…</span></a>
 </div>
 <div id="pinned"></div>
 <div id="buttons"></div>
@@ -114,7 +120,7 @@
 
 <div class="foot">
   JR：2026年10月3日改正ダイヤ（JRおでかけネット、2026年12月取得）／阪急：駅時刻表PDF（2026年12月取得）<br>
-  遅延・運休は反映されません。上の「運行情報」で確認してください。
+  時刻は時刻表どおりで、遅れは反映されません。上の運行情報ボタンは路線ごとの遅延の有無のみ（JRは列車走行位置の運行情報、阪急は20分以上の遅れのみ掲載）。
 </div>
 
 <script>
@@ -141,6 +147,37 @@ const HOLIDAYS = new Set([
 
 let manualHoliday = false;
 let selected = null;
+// 路線ごとの運行状況（/api/status から取得）
+let lineStatus = {jr:null, hk:null};
+function setInfo(sec,cls,ic,text){
+  const a=document.getElementById(sec==='jr'?'infoJR':'infoHK');
+  a.classList.remove('ok','ng','warn'); if(cls) a.classList.add(cls);
+  a.querySelector('.ic').textContent=ic;
+  document.getElementById(sec==='jr'?'stJR':'stHK').textContent=text;
+}
+async function loadStatus(){
+  try{
+    const r=await fetch('/api/status',{cache:'no-store'});
+    if(!r.ok) throw 0;
+    const j=await r.json();
+    // JR
+    if(j.jr&&j.jr.ok){
+      const k=j.jr.kobe, q=j.jr.kyoto;
+      if(k){ lineStatus.jr={level:'ng',msg:'JR神戸線：'+k.status+(k.section?'（'+k.section+'）':'')+(k.cause?' '+k.cause:'')}; setInfo('jr','ng','⚠️',k.status+(k.section?' '+k.section:'')); }
+      else if(q){ lineStatus.jr={level:'warn',msg:'JR京都線で'+q.status+(q.section?'（'+q.section+'）':'')+'：京都方面からの直通列車に影響の可能性'}; setInfo('jr','warn','⚠️','京都線で'+q.status); }
+      else { lineStatus.jr=null; setInfo('jr','ok','✅','平常運転'); }
+    } else { lineStatus.jr=null; setInfo('jr','','⚠️','取得できません'); }
+    // 阪急
+    if(j.hk&&j.hk.ok){
+      if(j.hk.normal){ lineStatus.hk=null; setInfo('hk','ok','✅','平常運転'); }
+      else { lineStatus.hk={level:'ng',msg:'阪急神戸線：'+j.hk.status}; setInfo('hk','ng','⚠️',j.hk.status); }
+    } else { lineStatus.hk=null; setInfo('hk','','⚠️','取得できません'); }
+  }catch(e){
+    lineStatus={jr:null,hk:null};
+    setInfo('jr','','⚠️','取得できません'); setInfo('hk','','⚠️','取得できません');
+  }
+  render();
+}
 let lastUp = [];
 // 乗車中の電車（端末に保存して、読み込み直しても残す）
 let pinned = null;
@@ -260,6 +297,8 @@ function render(){
   const best=up.find(r=>r.a===bestA);
 
   let html='';
+  const ls=lineStatus[leg.sec];
+  if(ls) html+='<div class="delay-alert'+(ls.level==='warn'?' warn':'')+'">⚠️ '+ls.msg+'<br><span style="font-weight:normal;font-size:12px">下の時刻は時刻表どおりです</span></div>';
   if(best){
     const wait=best.d-min;
     html+='<div class="best" onclick="pinTrain('+up.indexOf(best)+')"><div class="lbl">いちばん早く'+leg.arrAt+'に着く電車</div>'+
@@ -306,9 +345,10 @@ async function checkUpdate(){
   }catch(e){}
 }
 checkUpdate();
-setInterval(()=>{ if(document.visibilityState==='visible') checkUpdate(); },120000);
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ render(); checkUpdate(); } });
-window.addEventListener('pageshow',e=>{ if(e.persisted){ render(); checkUpdate(); } });
+loadStatus();
+setInterval(()=>{ if(document.visibilityState==='visible'){ checkUpdate(); loadStatus(); } },120000);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ render(); checkUpdate(); loadStatus(); } });
+window.addEventListener('pageshow',e=>{ if(e.persisted){ render(); checkUpdate(); loadStatus(); } });
 </script>
 </body>
 </html>
