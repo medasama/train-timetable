@@ -23,6 +23,25 @@ async function getJR() {
   } catch (e) { return { ok: false }; }
 }
 
+// 種別名をまとめる（うれしート付き・A新快速なども含める）。特急など芦屋に止まらない列車は除く
+function typeName(t) {
+  t = String(t || '');
+  if (t.includes('特急')) return null;
+  if (t.includes('新快')) return '新快速';
+  if (t.includes('快速')) return '快速';
+  if (t.includes('普通')) return '普通';
+  return null;
+}
+function summarize(ds) {
+  const sorted = [...ds].sort((a, b) => a - b);
+  return {
+    n: ds.length,
+    max: ds.length ? sorted[sorted.length - 1] : 0,
+    median: ds.length ? sorted[Math.floor(sorted.length / 2)] : 0,
+    late5: ds.filter(d => d >= 5).length,
+  };
+}
+
 // 区間内を走る列車の遅れを方向別にまとめる（direction 1＝神戸方面、0＝大阪方面）
 async function getPos() {
   try {
@@ -31,16 +50,16 @@ async function getPos() {
     const j = await r.json();
     const out = {};
     for (const [key, dir] of [['kobe', 1], ['osaka', 0]]) {
-      const ds = (j.trains || [])
+      const ts = (j.trains || [])
         .filter(t => t.direction === dir && SECTION.has(String(t.pos || '').split('_')[0]))
-        .map(t => Number(t.delayMinutes) || 0);
-      const sorted = [...ds].sort((a, b) => a - b);
-      out[key] = {
-        n: ds.length,
-        max: ds.length ? sorted[sorted.length - 1] : 0,
-        median: ds.length ? sorted[Math.floor(sorted.length / 2)] : 0,
-        late5: ds.filter(d => d >= 5).length,
-      };
+        .map(t => ({ ty: typeName(t.displayType), d: Number(t.delayMinutes) || 0 }))
+        .filter(t => t.ty);
+      out[key] = summarize(ts.map(t => t.d));
+      out[key].types = {};
+      for (const ty of ['新快速', '快速', '普通']) {
+        const ds = ts.filter(t => t.ty === ty).map(t => t.d);
+        if (ds.length) out[key].types[ty] = summarize(ds);
+      }
     }
     return out;
   } catch (e) { return null; }

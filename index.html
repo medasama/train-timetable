@@ -94,10 +94,21 @@
   .info-btn.ok{background:#e8f5ec;color:var(--green);border-color:#9fd3ae;}
   .info-btn.ng{background:var(--red);color:#fff;border-color:var(--red);}
   .info-btn.warn{background:#fff1d6;color:#8a4b00;border-color:#f0b400;}
+  /* 遅れの大きさで色の強さを変える：calm（0〜2分）→ soft（3〜9分）→ orange（10〜19分）→ ng（20分以上・見合わせ） */
+  .info-btn.calm{background:#eef2f6;color:#475467;border-color:#d0d7de;}
+  .info-btn.soft{background:#fff6dc;color:#8a5a00;border-color:#efc75e;}
+  .info-btn.orange{background:#e8710a;color:#fff;border-color:#e8710a;}
   .close-row{display:flex;justify-content:flex-end;margin-bottom:6px;}
   .close-btn{border:1.5px solid #d9dee3;background:var(--card);border-radius:14px;padding:5px 14px;font-size:12px;font-weight:bold;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent;}
   .delay-alert{background:var(--red);color:#fff;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:bold;margin-bottom:10px;}
   .delay-alert.warn{background:#fff1d6;color:#8a4b00;border:1.5px solid #f0b400;}
+  .delay-alert.calm{background:#eef2f6;color:#475467;border:1.5px solid #d0d7de;}
+  .delay-alert.soft{background:#fff6dc;color:#8a5a00;border:1.5px solid #efc75e;}
+  .delay-alert.orange{background:#e8710a;color:#fff;}
+  .delay-alert .types{margin-top:6px;display:flex;flex-direction:column;gap:4px;}
+  .delay-alert .trow{display:flex;align-items:center;gap:6px;font-size:13px;}
+  .delay-alert .trow .tag{min-width:52px;text-align:center;}
+  .delay-alert .trow .sm{font-weight:normal;font-size:12px;}
   .info-btn.jr{border-left:6px solid var(--jr-blue);}
   .info-btn.hk{border-left:6px solid var(--hankyu);}
   .foot{margin-top:18px;flex:0 0 auto;font-size:11px;color:var(--muted);line-height:1.6;}
@@ -153,7 +164,7 @@ let selected = null;
 let lineStatus = {jr:null, hk:null};
 function setInfo(sec,cls,ic,text){
   const a=document.getElementById(sec==='jr'?'infoJR':'infoHK');
-  a.classList.remove('ok','ng','warn'); if(cls) a.classList.add(cls);
+  a.classList.remove('ok','ng','warn','calm','soft','orange'); if(cls) a.classList.add(cls);
   a.querySelector('.ic').textContent=ic;
   document.getElementById(sec==='jr'?'stJR':'stHK').textContent=text;
 }
@@ -167,9 +178,12 @@ async function loadStatus(){
       const k=j.jr.kobe, q=j.jr.kyoto, dl=j.jr.delay;
       const maxAll=dl?Math.max(dl.kobe.max,dl.osaka.max):0;
       lineStatus.jr={line:k, kyoto:q, delay:dl};
-      if(k) setInfo('jr','ng','⚠️',k.status+(maxAll>0?' 最大'+maxAll+'分':(k.section?' '+k.section:'')));
-      else if(maxAll>=5) setInfo('jr','warn','⚠️','最大'+maxAll+'分の遅れ');
-      else if(q) setInfo('jr','warn','⚠️','京都線で'+q.status);
+      if(k){
+        const lv=delayLevel(maxAll,k.status);
+        setInfo('jr',lv,'⚠️',k.status+(dl?(maxAll>0?' 最大'+maxAll+'分':' 区間内は遅れなし'):(k.section?' '+k.section:'')));
+      }
+      else if(maxAll>=5) setInfo('jr',delayLevel(maxAll),'⚠️','最大'+maxAll+'分の遅れ');
+      else if(q) setInfo('jr','soft','⚠️','京都線で'+q.status);
       else setInfo('jr','ok','✅','平常運転');
     } else { lineStatus.jr=null; setInfo('jr','','⚠️','取得できません'); }
     // 阪急
@@ -270,22 +284,39 @@ function selectLeg(id){
   render();
 }
 
-// 選んだ区間の遅延のお知らせ（JRは方向別の遅れの目安つき）
+// 遅れの大きさ → 色の強さ
+function delayLevel(max,status){
+  if(status&&/見合わせ|運休|運転中止/.test(status)) return 'ng';
+  if(max>=20) return 'ng';
+  if(max>=10) return 'orange';
+  if(max>=3) return 'soft';
+  return 'calm';
+}
+// 選んだ区間の遅延のお知らせ（JRは方向別・種別ごとの遅れの目安つき）
 const JR_DIR={jr_ash_sno:'kobe', jr_osk_ash:'kobe', jr_sno_ash:'osaka', jr_ash_osk:'osaka'};
 function alertFor(leg){
   const ls=lineStatus[leg.sec]; if(!ls) return null;
-  if(leg.sec==='hk') return {level:ls.level, msg:ls.msg, sub:''};
+  if(leg.sec==='hk') return {level:'ng', msg:ls.msg, sub:'', extra:''};
   const dkey=JR_DIR[leg.id], d=ls.delay?ls.delay[dkey]:null;
   const dname=dkey==='kobe'?'神戸方面':'大阪方面';
-  let dtxt='';
-  if(d&&d.n){ dtxt = d.max>0 ? dname+'は最大'+d.max+'分遅れ（大阪〜三ノ宮を走る'+d.n+'本中、5分以上が'+d.late5+'本）' : dname+'は今のところ遅れなし（'+d.n+'本）'; }
+  let dtxt='', extra='';
+  if(d&&d.n){
+    dtxt = d.max>0 ? dname+'は最大'+d.max+'分遅れ（大阪〜三ノ宮の'+d.n+'本中、5分以上が'+d.late5+'本）' : dname+'は今のところ遅れなし（'+d.n+'本）';
+    const rows=['新快速','快速','普通'].filter(t=>d.types&&d.types[t]).map(t=>{
+      const x=d.types[t];
+      const txt = x.max>=3 ? '最大'+x.max+'分' : (x.max>0?'1〜2分程度':'ほぼ定時');
+      return '<div class="trow">'+typeTag('jr',t)+'<span>'+txt+'</span><span class="sm">（'+x.n+'本'+(x.late5?'中 5分以上'+x.late5+'本':'')+'）</span></div>';
+    });
+    if(d.max>0&&rows.length) extra='<div class="types">'+rows.join('')+'</div>';
+  }
   const sub = d&&d.n ? '列車走行位置からの目安。' : '';
   if(ls.line){
     const k=ls.line;
-    return {level:'ng', msg:'JR神戸線：'+k.status+(k.section?'（'+k.section+'）':'')+(k.cause?' '+k.cause:'')+(dtxt?'<br>'+dtxt:''), sub};
+    const lv=d&&d.n?delayLevel(d.max,k.status):delayLevel(99,k.status);
+    return {level:lv, msg:'JR神戸線：'+k.status+(k.section?'（'+k.section+'）':'')+(k.cause?' '+k.cause:'')+(dtxt?'<br>'+dtxt:''), sub, extra};
   }
-  if(d&&d.max>=5) return {level:'warn', msg:dtxt, sub};
-  if(ls.kyoto) return {level:'warn', msg:'JR京都線で'+ls.kyoto.status+(ls.kyoto.section?'（'+ls.kyoto.section+'）':'')+'：京都方面からの直通列車に影響の可能性', sub:''};
+  if(d&&d.max>=5) return {level:delayLevel(d.max), msg:dtxt, sub, extra};
+  if(ls.kyoto) return {level:'soft', msg:'JR京都線で'+ls.kyoto.status+(ls.kyoto.section?'（'+ls.kyoto.section+'）':'')+'：京都方面からの直通列車に影響の可能性', sub:'', extra:''};
   return null;
 }
 
@@ -330,7 +361,7 @@ function render(){
 
   let html=closeRow;
   const al=alertFor(leg);
-  if(al) html+='<div class="delay-alert'+(al.level==='warn'?' warn':'')+'">⚠️ '+al.msg+'<br><span style="font-weight:normal;font-size:12px">'+al.sub+'下の時刻は時刻表どおりです</span></div>';
+  if(al) html+='<div class="delay-alert '+al.level+'">⚠️ '+al.msg+al.extra+'<div style="font-weight:normal;font-size:12px;margin-top:4px">'+al.sub+'下の時刻は時刻表どおりです</div></div>';
   if(best){
     const wait=best.d-min;
     html+='<div class="best" onclick="pinTrain('+up.indexOf(best)+')"><div class="lbl">いちばん早く'+leg.arrAt+'に着く電車</div>'+
