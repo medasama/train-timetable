@@ -36,9 +36,21 @@
   .override-btn{position:absolute;top:0;right:0;border:1.5px solid #d9dee3;background:var(--card);border-radius:14px;padding:6px 12px;font-size:12px;font-weight:bold;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent;}
   .override-btn.on{background:var(--red);color:#fff;border-color:var(--red);}
 
-  .section-head{display:flex;flex-direction:column;align-items:center;margin:16px 0 8px;}
-  .section-head .train-icon{width:34px;height:34px;display:block;}
-  .section-head .section-name{font-size:14px;font-weight:bold;margin-top:2px;letter-spacing:0.05em;}
+  /* 路線ごとのパネル：路線色の帯と淡い地色で、JRと阪急をひと目で分ける */
+  .section{border-radius:20px;padding:0 10px 6px;margin-top:14px;border:1.5px solid var(--sec-line);
+    background:linear-gradient(180deg,var(--sec-bg) 0%,#fff 85%);box-shadow:0 6px 14px var(--sec-shadow),0 1px 2px rgba(0,0,0,0.06);overflow:hidden;}
+  .section.jr{--sec-color:var(--jr-blue);--sec-dark:#004f8c;--sec-bg:#e6f0fa;--sec-line:#bfd6ee;--sec-shadow:rgba(0,104,183,0.14);--btn-edge:#a9c6e4;}
+  .section.hk{--sec-color:var(--hankyu);--sec-dark:#50297e;--sec-bg:#f1ebf8;--sec-line:#d6c7ea;--sec-shadow:rgba(106,63,160,0.14);--btn-edge:#cbb8e3;}
+  .section-head{display:flex;flex-direction:column;align-items:center;margin:0 -10px 6px;padding:10px 0 9px;
+    background:linear-gradient(180deg,var(--sec-color),var(--sec-dark));color:#fff;box-shadow:inset 0 -2px 0 rgba(0,0,0,0.12);}
+  .section-head .badge-icon{width:44px;height:44px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;color:var(--sec-color);box-shadow:0 2px 4px rgba(0,0,0,0.2);}
+  .section-head .train-icon{width:32px;height:32px;display:block;}
+  .section-head .section-name{font-size:15px;font-weight:bold;margin-top:4px;letter-spacing:0.08em;text-shadow:0 1px 1px rgba(0,0,0,0.2);}
+  .section .leg-btn{border-color:var(--btn-edge);box-shadow:0 3px 0 var(--btn-edge),0 4px 8px rgba(0,0,0,0.06);}
+  .section .leg-btn .to{color:var(--sec-color);font-weight:bold;opacity:0.85;}
+  .section .leg-btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--btn-edge);}
+  .section .leg-btn.active{box-shadow:0 3px 0 var(--sec-dark),0 4px 10px rgba(0,0,0,0.18);}
+  .section .leg-btn.active .to{color:#fff;opacity:1;}
   .home-row{display:grid;grid-template-columns:1fr 30px 1fr;gap:0;margin-bottom:2px;}
   .home-row .home-icon.right{grid-column:3;}
   .home-row .home-icon.kobe{color:#c8202a;}
@@ -357,10 +369,10 @@ function buildButtons(){
   const secName={jr:'JR神戸線',hk:'阪急神戸線'}, secColor={jr:'var(--jr-blue)',hk:'var(--hankyu)'};
   let html='';
   ['jr','hk'].forEach(sec=>{
-    html+='<div class="section"><div class="section-head" style="color:'+secColor[sec]+'">'+TRAIN_ICON+'<div class="section-name">'+secName[sec]+'</div></div>';
+    html+='<div class="section '+sec+'"><div class="section-head"><div class="badge-icon">'+TRAIN_ICON+'</div><div class="section-name">'+secName[sec]+'</div></div>';
     const ls=LEGS.filter(l=>l.sec===sec);
     for(let i=0;i<ls.length;i+=2){
-      html+= i===0 ? markRow(MARK_HOME,MARK_KOBE) : markRow(null,sec==='jr'?MARK_OSAKA_JR:MARK_UMEDA_HK,true);
+      html+= i===0 ? markRow(MARK_HOME,MARK_KOBE) : markRow(MARK_HOME,sec==='jr'?MARK_OSAKA_JR:MARK_UMEDA_HK,true);
       html+='<div class="route-row">'+[ls[i],ls[i+1]].map((l,k)=>{
         const pending=!DATA[l.id];
         return '<div class="leg-btn '+sec+(pending?' pending':'')+'" data-id="'+l.id+'" onclick="selectLeg(\''+l.id+'\')">'+
