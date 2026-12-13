@@ -93,9 +93,6 @@ async function getHK() {
 }
 
 module.exports = async (req, res) => {
-  if (req.query.debug === 'pos') {
-    const r = await fetch(POS_URL, { headers: UA }); res.setHeader('Cache-Control','no-store'); res.status(200).send(await r.text()); return;
-  }
   const [jr, hk] = await Promise.all([getJR(), getHK()]);
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=60, max-age=0');
