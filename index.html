@@ -442,7 +442,8 @@ function alertFor(leg){
   const d=ls.delay?ls.delay[leg.id]:null;
   let dtxt='', extra='';
   if(d&&d.n){
-    dtxt = d.max>0 ? 'この区間に関係する列車は最大'+d.max+'分遅れ（'+d.n+'本中、5分以上が'+d.late5+'本）' : 'この区間に関係する列車は今のところ遅れなし（'+d.n+'本）';
+    const st=leg.from.replace(/^JR/,'');
+    dtxt = d.max>0 ? 'これから'+st+'に来る電車は最大'+d.max+'分遅れ（'+d.n+'本中、5分以上が'+d.late5+'本）' : 'これから'+st+'に来る電車は今のところ遅れなし（'+d.n+'本）';
     const rows=['新快速','快速','普通'].filter(t=>d.types&&d.types[t]).map(t=>{
       const x=d.types[t];
       const txt = x.max>=3 ? '最大'+x.max+'分' : (x.max>0?'1〜2分程度':'ほぼ定時');

@@ -10,14 +10,21 @@ function range(from, to) {
   const i = ORDER.indexOf(from), j = ORDER.indexOf(to);
   return new Set(ORDER.slice(Math.min(i, j), Math.max(i, j) + 1));
 }
-// 区間ごとに見る範囲：乗る駅に向かってくる側＋乗っている間に走る区間
+// 区間ごとに見る範囲：これから乗る駅に来る電車だけ（乗る駅の手前を走っている電車＋乗る駅に止まっている電車）
+// board＝乗る駅。乗る駅を出発済みの電車は含めない
 // direction 1＝神戸方面（西行き）、0＝大阪方面（東行き）
 const LEGS = {
-  jr_ash_sno: { dir: 1, st: range('0416', '0430') }, // 芦屋→三ノ宮：大阪〜三ノ宮
-  jr_osk_ash: { dir: 1, st: range('0415', '0423') }, // 大阪→芦屋：新大阪〜芦屋
-  jr_sno_ash: { dir: 0, st: range('0436', '0423') }, // 三ノ宮→芦屋：須磨〜芦屋
-  jr_ash_osk: { dir: 0, st: range('0432', '0416') }, // 芦屋→大阪：神戸〜大阪
+  jr_ash_sno: { dir: 1, board: '0423', st: range('0415', '0423') }, // 芦屋→三ノ宮：新大阪〜芦屋を走る西行き
+  jr_osk_ash: { dir: 1, board: '0416', st: range('0415', '0416') }, // 大阪→芦屋：新大阪〜大阪を走る西行き（京都線内の電車はデータ外）
+  jr_sno_ash: { dir: 0, board: '0430', st: range('0442', '0430') }, // 三ノ宮→芦屋：西明石〜三ノ宮を走る東行き
+  jr_ash_osk: { dir: 0, board: '0423', st: range('0436', '0423') }, // 芦屋→大阪：須磨〜芦屋を走る東行き
 };
+function approaching(t, leg) {
+  const [a, b] = String(t.pos || '').split('_');
+  if (!leg.st.has(a)) return false;
+  if (a === leg.board && b && b !== '####') return false; // 乗る駅を出発済み
+  return true;
+}
 const UA = { 'User-Agent': 'Mozilla/5.0 (train-timetable personal tool)' };
 
 function jrLine(l) {
@@ -55,7 +62,7 @@ function summarize(ds) {
   };
 }
 
-// 区間ごとに、範囲内を走る列車の遅れをまとめる
+// 区間ごとに、これから乗る駅に来る電車の遅れをまとめる
 async function getPos() {
   try {
     const r = await fetch(POS_URL, { headers: UA });
@@ -64,7 +71,7 @@ async function getPos() {
     const out = {};
     for (const [key, leg] of Object.entries(LEGS)) {
       const ts = (j.trains || [])
-        .filter(t => t.direction === leg.dir && leg.st.has(String(t.pos || '').split('_')[0]))
+        .filter(t => t.direction === leg.dir && approaching(t, leg))
         .filter(t => !(t.dest && t.dest.line === 'takarazuka')) // JR宝塚線直通は除く
         .map(t => ({ ty: typeName(t.displayType), d: Number(t.delayMinutes) || 0 }))
         .filter(t => t.ty);
