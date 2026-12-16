@@ -206,7 +206,16 @@
   .pick .val{font-size:22px;font-weight:bold;color:var(--text);}
   .pick .chg{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:bold;color:#fff;background:#3b6fd8;border-radius:8px;padding:3px 8px;}
   .pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:none;margin:0;padding:0;font-size:16px;}
-  .tr.late-row{opacity:0.55;}
+  .tr .arrt{font-weight:bold;font-size:14px;color:var(--text);}
+  .tr .arrt.late{color:var(--red);}
+  .leg-rows{display:flex;flex-direction:column;gap:6px;}
+  .leg-rows .gh{font-size:11px;font-weight:bold;margin-top:2px;}
+  .leg-rows .gh.jr{color:var(--jr-blue);} .leg-rows .gh.hk{color:var(--hankyu);}
+  .leg-line{display:grid;grid-template-columns:26px 1fr 1fr 26px;gap:5px;align-items:center;}
+  .leg-line .mk{display:flex;flex-direction:column;align-items:center;font-size:9px;font-weight:bold;line-height:1.1;}
+  .leg-line .mk svg{width:24px;height:24px;display:block;}
+  .leg-line .mk.home{color:var(--green);}
+  .leg-line .chip{padding:9px 2px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .update-toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translate(-50%,-20px);z-index:100;background:#1b7a3d;color:#fff;font-size:14px;font-weight:bold;padding:9px 18px;border-radius:20px;box-shadow:0 4px 12px rgba(0,0,0,0.25);opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;white-space:nowrap;}
   .update-toast.show{opacity:1;transform:translate(-50%,0);}
   .time-note{font-size:11px;color:var(--muted);margin-top:4px;}
@@ -249,7 +258,7 @@
   <div class="sheet-head"><div class="ttl">🕒 時間指定で調べる<small>今の時刻ではありません</small></div><button onclick="closePlanner()">✕ 閉じる</button></div>
   <div class="sheet-body" id="sheetBody">
     <div class="lbl">区間</div>
-    <div class="leg-grid" id="pLegs"></div>
+    <div class="leg-rows" id="pLegs"></div>
     <div class="lbl">日付</div>
     <div class="seg" id="pDays"></div>
     <div class="date-pick" id="pDateWrap" style="display:none"><div class="lbl">📅 日付をタップして選ぶ</div><label class="pick"><span class="val" id="pDateVal"></span><span class="chg">▼変更</span><input type="date" id="pDate" onchange="pDateChanged()" oninput="pDateChanged()"></label></div>
@@ -604,7 +613,7 @@ function render(){
       '<div class="t">'+fmt(r.d)+'</div>'+
       '<div class="info"><div class="line1">'+typeTag(leg.sec,r.ty)+(r.sub?'<span class="tag sub">'+r.sub+'</span>':'')+
         '<span>'+(dest?dest+'行':'')+'</span>'+(r===best?'<span class="tag best-tag">先着</span>':'')+'</div>'+
-        '<div class="line2">'+(r.a!=null?leg.arrAt+' '+fmt(r.a)+(r.est?'頃':'')+'着':'')+
+        '<div class="line2">'+(r.a!=null?'<span class="arrt">'+leg.arrAt+' '+fmt(r.a)+(r.est?'頃':'')+'着</span>':'')+
         (notes.length?' <span class="note">'+notes.join('／')+'</span>':'')+(r.irr?' <span class="note">臨時（運転日限定）</span>':'')+'</div></div>'+
       '<div class="right">'+(wait===0?'まもなく':'あと'+wait+'分')+'</div></div>';
   });
@@ -686,12 +695,17 @@ function closePlanner(){
 
 function pBuild(){
   // 区間
+  // 通常モードと同じ並び：自宅 ― 行き・帰り ― 行き先の街
+  const mk=(svg,label,cls,color)=>'<div class="mk '+cls+'"'+(color?' style="color:'+color+'"':'')+'>'+svg+label+'</div>';
+  const city={jr:[mk(KOBE_SVG,'神戸','','#c8202a'),mk(ROOF_SVG,'大阪','','#4a6a8a')],hk:[mk(KOBE_SVG,'神戸','','#c8202a'),mk(WHEEL_SVG,'梅田','','#5c1a1b')]};
   let h='';
   ['jr','hk'].forEach(sec=>{
     h+='<div class="gh '+sec+'">'+(sec==='jr'?'JR神戸線':'阪急神戸線')+'</div>';
-    LEGS.filter(l=>l.sec===sec).forEach(l=>{
-      h+='<button class="chip '+sec+(P.leg===l.id?' on':'')+'" onclick="pSetLeg(\''+l.id+'\')">'+l.from+' → '+l.to+'</button>';
-    });
+    const ls=LEGS.filter(l=>l.sec===sec);
+    for(let i=0;i<ls.length;i+=2){
+      h+='<div class="leg-line">'+mk(HOME_SVG,'自宅','home')+[ls[i],ls[i+1]].map(l=>
+        '<button class="chip '+sec+(P.leg===l.id?' on':'')+'" onclick="pSetLeg(\''+l.id+'\')">'+l.from+' → '+l.to+'</button>').join('')+city[sec][i/2]+'</div>';
+    }
   });
   document.getElementById('pLegs').innerHTML=h;
   // 日付
@@ -772,11 +786,11 @@ function pSearch(){
     const dest=(r.to||leg.defDest);
     const isPlan=planned&&planned.leg===leg.id&&planned.day===dayStr&&planned.d===r.d;
     const right = P.mode==='arr' ? (r===okRow?'<span class="tag ok-tag">これで間に合う</span>':'') : '';
-    html+='<div class="tr'+(later?' overtaken':'')+(late?' late-row':'')+(r===best?' best-row':'')+(isPlan?' planned-row':'')+(P.sel===i?' sel':'')+'" onclick="pPick('+i+')">'+
+    html+='<div class="tr'+(later?' overtaken':'')+(r===best?' best-row':'')+(isPlan?' planned-row':'')+(P.sel===i?' sel':'')+'" onclick="pPick('+i+')">'+
       '<div class="t">'+fmt(r.d)+'</div>'+
       '<div class="info"><div class="line1">'+typeTag(leg.sec,r.ty)+(r.sub?'<span class="tag sub">'+r.sub+'</span>':'')+
         '<span>'+(dest?dest+'行':'')+'</span>'+(r===best?'<span class="tag best-tag">先着</span>':'')+(isPlan?'<span class="tag" style="background:#283b5c">予定</span>':'')+'</div>'+
-        '<div class="line2">'+(r.a!=null?leg.arrAt+' '+fmt(r.a)+(r.est?'頃':'')+'着':'')+
+        '<div class="line2">'+(r.a!=null?'<span class="arrt'+(late?' late':'')+'">'+leg.arrAt+' '+fmt(r.a)+(r.est?'頃':'')+'着</span>':'')+
         (notes.length?' <span class="note">'+notes.join('／')+'</span>':'')+(r.irr?' <span class="note">臨時（運転日限定）</span>':'')+'</div></div>'+
       '<div class="right">'+right+'</div></div>';
   });
