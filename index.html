@@ -151,6 +151,11 @@
   .info-btn.soft{background:#fff6dc;color:#8a5a00;border-color:#efc75e;}
   .info-btn.orange{background:#e8710a;color:#fff;border-color:#e8710a;}
   .close-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;}
+  .scroll-hint{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;width:36px;height:36px;border-radius:50%;
+    background:rgba(255,255,255,0.85);box-shadow:0 2px 6px rgba(0,0,0,0.18);color:#475467;font-size:20px;line-height:36px;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s;}
+  .scroll-hint.show{opacity:0.8;animation:hintBob 1.8s ease-in-out infinite;}
+  @keyframes hintBob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,5px)}}
+  @media (prefers-reduced-motion:reduce){.scroll-hint.show{animation:none;}}
   .list-head{font-size:13px;font-weight:bold;color:#475467;}
   .close-btn{border:1.5px solid #d9dee3;background:var(--card);border-radius:14px;padding:5px 14px;font-size:12px;font-weight:bold;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent;}
   .delay-alert{background:var(--red);color:#fff;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:bold;margin-bottom:10px;}
@@ -252,6 +257,7 @@
 <div id="plan"></div>
 <div id="pinned"></div>
 <div id="buttons"></div>
+<div class="scroll-hint" id="scrollHint" aria-hidden="true">︾</div>
 <div class="result" id="result"><div class="placeholder">↑乗る区間をタップ</div></div>
 
 <div class="foot">
@@ -511,11 +517,36 @@ function peekList(id){
   const first=res.querySelector('.tr')||res.querySelector('.no-train');
   if(!btn||!first) return;
   const y=window.scrollY, vh=window.innerHeight;
-  const need=first.getBoundingClientRect().bottom+y-vh+12;
-  const keep=btn.getBoundingClientRect().top+y-12;
-  const target=Math.min(need,keep);
+  let target;
+  if(btn.classList.contains('jr')){
+    // JR：一覧の頭を画面の真ん中あたりへ。上に阪急の下の段のボタンが残る範囲まで
+    const rows=document.querySelectorAll('.section.hk .route-row');
+    const hkLast=rows[rows.length-1];
+    target=res.getBoundingClientRect().top+y-vh*0.5;
+    if(hkLast) target=Math.min(target,hkLast.getBoundingClientRect().top+y-8);
+  } else {
+    // 阪急：最初の1本が画面の下に見えるところまで（押したボタンは画面に残す）
+    const need=first.getBoundingClientRect().bottom+y-vh+12;
+    const keep=btn.getBoundingClientRect().top+y-12;
+    target=Math.min(need,keep);
+  }
+  target=Math.max(target,y);
   if(target>y+4) window.scrollTo({top:target,behavior:'smooth'});
+  showScrollHint(target);
 }
+// 下にスクロールできることを示す小さなマーク（一覧の終わりが見えたら、または少し下に動かしたら消える）
+let hintBase=null;
+function listEndVisible(){ const r=document.getElementById('result').getBoundingClientRect(); return r.bottom<=window.innerHeight+4; }
+function showScrollHint(target){
+  const h=document.getElementById('scrollHint');
+  hintBase=target;
+  h.classList.toggle('show', !!selected && !listEndVisible() && document.documentElement.scrollHeight-(target+window.innerHeight)>40);
+}
+function hideScrollHint(){ hintBase=null; document.getElementById('scrollHint').classList.remove('show'); }
+window.addEventListener('scroll',()=>{
+  if(hintBase==null) return;
+  if(listEndVisible() || window.scrollY>hintBase+30) hideScrollHint();
+},{passive:true});
 // 進行方向の表示：選んだ段の線路に、行き先へ向かって走る電車を出し、行き先側のボタンに「到着」を付ける
 function showDirection(id){
   document.querySelectorAll('.route-row').forEach(r=>r.classList.remove('dir-right','dir-left'));
@@ -566,7 +597,7 @@ function alertFor(leg){
 }
 
 function clearLeg(){
-  selected=null; lastUp=[];
+  selected=null; lastUp=[]; hideScrollHint();
   document.querySelectorAll('.leg-btn').forEach(b=>b.classList.remove('active'));
   showDirection(null);
   document.getElementById('result').innerHTML='<div class="placeholder">↑乗る区間をタップ</div>';
