@@ -194,6 +194,8 @@
   .chip.on.jr{background:var(--jr-blue);border-color:var(--jr-blue);color:#fff;}
   .chip.on.hk{background:var(--hankyu);border-color:var(--hankyu);color:#fff;}
   .chip.on.plain{background:#283b5c;border-color:#283b5c;color:#fff;}
+  .chip.mode{font-weight:normal;font-size:14px;}
+  .chip.mode b{font-weight:900;font-size:16px;}
   .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;}
   .date-pick{margin-top:6px;}
   .sheet input[type=date],.sheet input[type=time]{width:100%;font-size:20px;font-weight:bold;padding:8px 10px;border:1.5px solid #c9d1dc;border-radius:10px;background:#fff;color:var(--text);font-family:inherit;min-height:46px;-webkit-appearance:none;appearance:none;text-align:center;}
@@ -204,8 +206,6 @@
   .pick .val{font-size:22px;font-weight:bold;color:var(--text);}
   .pick .chg{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:bold;color:#fff;background:#3b6fd8;border-radius:8px;padding:3px 8px;}
   .pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:none;margin:0;padding:0;font-size:16px;}
-  .pick-lbl{display:flex;align-items:center;justify-content:space-between;}
-  .reset-btn{border:1.5px solid #c9d1dc;background:#fff;border-radius:12px;padding:3px 10px;font-size:12px;font-weight:bold;color:#283b5c;cursor:pointer;font-family:inherit;}
   .tr.late-row{opacity:0.55;}
   .update-toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translate(-50%,-20px);z-index:100;background:#1b7a3d;color:#fff;font-size:14px;font-weight:bold;padding:9px 18px;border-radius:20px;box-shadow:0 4px 12px rgba(0,0,0,0.25);opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;white-space:nowrap;}
   .update-toast.show{opacity:1;transform:translate(-50%,0);}
@@ -254,7 +254,7 @@
     <div class="seg" id="pDays"></div>
     <div class="date-pick" id="pDateWrap" style="display:none"><div class="lbl">📅 日付をタップして選ぶ</div><label class="pick"><span class="val" id="pDateVal"></span><span class="chg">▼変更</span><input type="date" id="pDate" onchange="pDateChanged()" oninput="pDateChanged()"></label></div>
     <div class="dia-row"><span id="pDia"></span><button id="pHolBtn" onclick="pToggleHol()">休日ダイヤで見る</button></div>
-    <div class="lbl pick-lbl"><span>時刻</span><button class="reset-btn" onclick="pReset()">↺ 今に戻す</button></div>
+    <div class="lbl">時刻</div>
     <div class="seg" id="pModes"></div>
     <div class="lbl" id="pTimeLbl" style="margin-top:8px">⏰ 出発時刻をタップして選ぶ</div><label class="pick"><span class="val" id="pTimeVal"></span><span class="chg">▼変更</span><input type="time" id="pTime" onchange="pTimeChanged()" oninput="pTimeChanged()"></label>
     <div class="time-note">0〜2時台は、選んだ日の深夜（終電まで）として調べます</div>
@@ -656,12 +656,7 @@ function pShowTime(){
   const v=document.getElementById('pTimeVal'); if(v) v.textContent=P.time||'--:--';
   const l=document.getElementById('pTimeLbl'); if(l) l.textContent='⏰ '+(P.mode==='arr'?'到着時刻':'出発時刻')+'をタップして選ぶ';
 }
-function pReset(){
-  const {min}=serviceNow();
-  P.dayMode='today'; P.date=null; P.hol=null; P.sel=-1;
-  setTimeMin(Math.ceil((min+1)/10)*10);
-  pBuild();
-}
+
 
 function openPlanner(opt){
   const {min}=serviceNow();
@@ -713,8 +708,8 @@ function pBuild(){
   hb.classList.toggle('on',P.hol!==null&&P.hol!==auto);
   if(P.hol!==null&&P.hol!==auto) hb.textContent='自動の判定に戻す';
   // 出発／到着
-  document.getElementById('pModes').innerHTML=[['dep','この時刻に出発'],['arr','この時刻までに到着']].map(([k,t])=>
-    '<button class="chip plain'+(P.mode===k?' on':'')+'" onclick="pSetMode(\''+k+'\')">'+t+'</button>').join('');
+  document.getElementById('pModes').innerHTML=[['dep','<b>出発</b>時刻'],['arr','<b>到着</b>時刻']].map(([k,t])=>
+    '<button class="chip plain mode'+(P.mode===k?' on':'')+'" onclick="pSetMode(\''+k+'\')">'+t+'</button>').join('');
   pShowTime();
   pSearch();
 }
@@ -723,7 +718,8 @@ function pSetDay(k){ P.dayMode=k; P.hol=null; P.sel=-1; P.start=null; pBuild(); 
 function pDateChanged(){ const v=document.getElementById('pDate').value; if(v&&v!==P.date){ P.date=v; P.hol=null; P.sel=-1; P.start=null; pBuild(); } }
 function pToggleHol(){ const auto=autoHoliday(pDay()); P.hol=(P.hol!==null&&P.hol!==auto)?null:!auto; P.sel=-1; P.start=null; pBuild(); }
 function pSetMode(k){ P.mode=k; P.sel=-1; P.start=null; pBuild(); }
-function pTimeChanged(){ const v=document.getElementById('pTime').value; if(v&&v!==P.time){ P.time=v; P.sel=-1; P.start=null; pShowTime(); pSearch(); } }
+// iPhoneの時刻ドラムの「リセット」で欄が空になったときは、今の時刻に戻す
+function pTimeChanged(){ const v=document.getElementById('pTime').value; if(!v){ const {min}=serviceNow(); setTimeMin(Math.ceil((min+1)/10)*10); P.sel=-1; pSearch(); return; } if(v!==P.time){ P.time=v; P.sel=-1; P.start=null; pShowTime(); pSearch(); } }
 // 前の電車／次の電車：一覧を P_COUNT 本ずつ切り替える
 function pPage(dir){ if(P.start==null) return; P.start+=(P.mode==='arr'?-dir:dir)*P_COUNT; P.sel=-1; pSearch(); }
 
