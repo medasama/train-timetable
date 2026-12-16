@@ -151,11 +151,6 @@
   .info-btn.soft{background:#fff6dc;color:#8a5a00;border-color:#efc75e;}
   .info-btn.orange{background:#e8710a;color:#fff;border-color:#e8710a;}
   .close-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;}
-  .scroll-hint{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;width:36px;height:36px;border-radius:50%;
-    background:rgba(255,255,255,0.85);box-shadow:0 2px 6px rgba(0,0,0,0.18);color:#475467;font-size:20px;line-height:36px;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s;}
-  .scroll-hint.show{opacity:0.8;animation:hintBob 1.8s ease-in-out infinite;}
-  @keyframes hintBob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,5px)}}
-  @media (prefers-reduced-motion:reduce){.scroll-hint.show{animation:none;}}
   .list-head{font-size:13px;font-weight:bold;color:#475467;}
   .close-btn{border:1.5px solid #d9dee3;background:var(--card);border-radius:14px;padding:5px 14px;font-size:12px;font-weight:bold;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent;}
   .delay-alert{background:var(--red);color:#fff;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:bold;margin-bottom:10px;}
@@ -239,6 +234,31 @@
   .plan-go{position:sticky;bottom:0;margin:10px -14px -16px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#eef1f7;border-top:1px solid #d5dbe5;}
   .plan-go button{width:100%;border:none;border-radius:12px;padding:12px;font-size:15px;font-weight:bold;color:#fff;background:#283b5c;cursor:pointer;font-family:inherit;}
   .plan-go:empty{display:none;}
+  /* 小さいボタン版：区間ボタンと時刻の一覧をスクロールせずに同時に見られるように */
+  #buttons{flex:0 0 auto;}
+  .section{flex:0 0 auto;padding:0 6px 4px;margin-top:10px;border-radius:16px;}
+  .section .route-row{flex:0 0 auto;}
+  .section-head{flex-direction:row;justify-content:center;gap:8px;margin:0 -6px 6px;padding:5px 0;}
+  .section-head .badge-icon{width:24px;height:24px;}
+  .section-head .train-icon{width:18px;height:18px;}
+  .section-head .section-name{margin-top:0;font-size:13px;}
+  .route-row{grid-template-columns:30px 1fr 22px 1fr 30px;align-items:center;margin-bottom:6px;}
+  .leg-btn{min-height:44px;max-height:none;padding:6px 4px;border-radius:12px;}
+  .leg-btn .from{font-size:15px;}
+  .leg-btn .to{font-size:11px;margin-top:1px;}
+  .route-row .mk{display:flex;flex-direction:column;align-items:center;font-size:9px;font-weight:bold;line-height:1.1;}
+  .route-row .mk svg{width:26px;height:26px;display:block;}
+  .route-row .mk.home{color:var(--green);} .route-row .mk.kobe{color:#c8202a;} .route-row .mk.osaka{color:#4a6a8a;} .route-row .mk.umeda{color:#5c1a1b;}
+  .rail .track{left:-6px;right:-6px;height:16px;}
+  .route-row.dir-right .rail .runner,.route-row.dir-left .rail .runner{width:22px;margin-left:-11px;}
+  .rail .runner svg{width:22px;height:12px;}
+  .section .leg-btn.dest::after{top:-8px;right:6px;font-size:9px;padding:0 6px;}
+  .clock{margin-bottom:8px;}
+  .info-row{margin-bottom:6px;}
+  .info-btn{padding:6px 4px;}
+  .plan-open-btn{padding:7px 4px;margin-bottom:6px;}
+  .result{margin-top:10px;flex:1 0 auto;}
+  .foot{margin-top:auto;padding-top:14px;}
 </style>
 </head>
 <body>
@@ -257,7 +277,6 @@
 <div id="plan"></div>
 <div id="pinned"></div>
 <div id="buttons"></div>
-<div class="scroll-hint" id="scrollHint" aria-hidden="true">︾</div>
 <div class="result" id="result"><div class="placeholder">↑乗る区間をタップ</div></div>
 
 <div class="foot">
@@ -489,12 +508,13 @@ function buildButtons(){
     html+='<div class="section '+sec+'"><div class="section-head"><div class="badge-icon">'+TRAIN_ICON+'</div><div class="section-name">'+secName[sec]+'</div></div>';
     const ls=LEGS.filter(l=>l.sec===sec);
     for(let i=0;i<ls.length;i+=2){
-      html+= i===0 ? markRow(MARK_HOME,MARK_KOBE) : markRow(MARK_HOME,sec==='jr'?MARK_OSAKA_JR:MARK_UMEDA_HK,true);
-      html+='<div class="route-row">'+[ls[i],ls[i+1]].map((l,k)=>{
+      // 1段に「自宅 ― 行き・帰り ― 行き先の街」を横に並べる（ボタンを小さくして一覧と同時に見えるように）
+      const city = i===0 ? {svg:KOBE_SVG,label:'神戸',cls:'kobe'} : (sec==='jr'?{svg:ROOF_SVG,label:'大阪',cls:'osaka'}:{svg:WHEEL_SVG,label:'梅田',cls:'umeda'});
+      html+='<div class="route-row">'+'<div class="mk home">'+HOME_SVG+'自宅</div>'+[ls[i],ls[i+1]].map((l,k)=>{
         const pending=!DATA[l.id];
         return '<div class="leg-btn '+sec+(pending?' pending':'')+'" data-id="'+l.id+'" onclick="selectLeg(\''+l.id+'\')">'+
           '<div class="from">'+l.from+'発</div><div class="to">→ '+l.to+'</div></div>';
-      }).join('<div class="rail"><div class="track"></div><div class="runner">'+RUNNER_SVG+'</div></div>')+'</div>';
+      }).join('<div class="rail"><div class="track"></div><div class="runner">'+RUNNER_SVG+'</div></div>')+'<div class="mk '+city.cls+'">'+city.svg+city.label+'</div></div>';
     }
     html+='</div>';
   });
@@ -508,45 +528,7 @@ function selectLeg(id){
   document.querySelectorAll('.leg-btn').forEach(b=>b.classList.toggle('active',b.dataset.id===id));
   showDirection(id);
   render();
-  peekList(id);
 }
-// 区間を選んだら、一覧の最初の1本が画面の下に見えるところまで軽くスクロールする（押したボタンは画面に残す）
-function peekList(id){
-  const btn=document.querySelector('.leg-btn[data-id="'+id+'"]');
-  const res=document.getElementById('result');
-  const first=res.querySelector('.tr')||res.querySelector('.no-train');
-  if(!btn||!first) return;
-  const y=window.scrollY, vh=window.innerHeight;
-  let target;
-  if(btn.classList.contains('jr')){
-    // JR：一覧の頭を画面の真ん中あたりへ。上に阪急の下の段のボタンが残る範囲まで
-    const rows=document.querySelectorAll('.section.hk .route-row');
-    const hkLast=rows[rows.length-1];
-    target=res.getBoundingClientRect().top+y-vh*0.5;
-    if(hkLast) target=Math.min(target,hkLast.getBoundingClientRect().top+y-8);
-  } else {
-    // 阪急：最初の1本が画面の下に見えるところまで（押したボタンは画面に残す）
-    const need=first.getBoundingClientRect().bottom+y-vh+12;
-    const keep=btn.getBoundingClientRect().top+y-12;
-    target=Math.min(need,keep);
-  }
-  target=Math.max(target,y);
-  if(target>y+4) window.scrollTo({top:target,behavior:'smooth'});
-  showScrollHint(target);
-}
-// 下にスクロールできることを示す小さなマーク（一覧の終わりが見えたら、または少し下に動かしたら消える）
-let hintBase=null;
-function listEndVisible(){ const r=document.getElementById('result').getBoundingClientRect(); return r.bottom<=window.innerHeight+4; }
-function showScrollHint(target){
-  const h=document.getElementById('scrollHint');
-  hintBase=target;
-  h.classList.toggle('show', !!selected && !listEndVisible() && document.documentElement.scrollHeight-(target+window.innerHeight)>40);
-}
-function hideScrollHint(){ hintBase=null; document.getElementById('scrollHint').classList.remove('show'); }
-window.addEventListener('scroll',()=>{
-  if(hintBase==null) return;
-  if(listEndVisible() || window.scrollY>hintBase+30) hideScrollHint();
-},{passive:true});
 // 進行方向の表示：選んだ段の線路に、行き先へ向かって走る電車を出し、行き先側のボタンに「到着」を付ける
 function showDirection(id){
   document.querySelectorAll('.route-row').forEach(r=>r.classList.remove('dir-right','dir-left'));
@@ -597,7 +579,7 @@ function alertFor(leg){
 }
 
 function clearLeg(){
-  selected=null; lastUp=[]; hideScrollHint();
+  selected=null; lastUp=[];
   document.querySelectorAll('.leg-btn').forEach(b=>b.classList.remove('active'));
   showDirection(null);
   document.getElementById('result').innerHTML='<div class="placeholder">↑乗る区間をタップ</div>';
