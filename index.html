@@ -264,7 +264,8 @@
   .info-row{margin-bottom:4px;gap:6px;}
   .info-btn{padding:5px 4px;font-size:12px;border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .info-btn .st{display:inline;font-size:12px;margin:0;}
-  .leg-btn{min-height:60px;}
+  .leg-btn{min-height:0;height:var(--btn-h,60px);transition:height .25s ease;overflow:hidden;}
+  body.no-anim .leg-btn{transition:none;}
   .leg-btn .from{font-size:16px;}
   .leg-btn .to{font-size:12px;margin-top:2px;}
   .result{margin-top:10px;flex:1 0 auto;}
@@ -591,6 +592,7 @@ function clearLeg(){
   document.querySelectorAll('.leg-btn').forEach(b=>b.classList.remove('active'));
   showDirection(null);
   document.getElementById('result').innerHTML='<div class="placeholder">↑乗る区間をタップ</div>';
+  sizeButtons();
 }
 
 function markNote(leg,r){
@@ -614,6 +616,7 @@ function render(){
   document.getElementById('manualBanner').textContent='手動で'+dia+'に切り替え中';
   renderPlan(min,day);
   renderPinned(min,day);
+  sizeButtons();
   if(!selected) return;
 
   const leg=LEGS.find(l=>l.id===selected);
@@ -882,8 +885,29 @@ function renderPlan(min,day){
     '<button class="x" aria-label="予定を消す" onclick="unplan(event)">✕</button></div>';
 }
 
+// 区間ボタンの高さ：選ぶ前は画面の下まで広げる（最大110px）、選んだら60pxに縮めて一覧を見せる
+const BTN_MIN=60, BTN_MAX=110;
+function sizeButtons(){
+  const b=document.body, rows=document.querySelectorAll('#buttons .route-row').length||4;
+  const cur=parseFloat(getComputedStyle(b).getPropertyValue('--btn-h'))||BTN_MIN;
+  let h=BTN_MIN;
+  if(!selected){
+    // 今の高さのまま、中身だけの高さを測って、画面に余る分を各段に配る
+    b.classList.add('no-anim');
+    const mh=b.style.minHeight, hh=b.style.height; b.style.minHeight='0'; b.style.height='auto';
+    const free=window.innerHeight-b.offsetHeight;
+    b.style.minHeight=mh; b.style.height=hh;
+    void b.offsetHeight; b.classList.remove('no-anim');
+    h=Math.max(BTN_MIN,Math.min(BTN_MAX,cur+free/rows));
+  }
+  h=Math.round(h);
+  if(Math.abs(h-cur)>=1) b.style.setProperty('--btn-h',h+'px');
+}
+window.addEventListener('resize',()=>sizeButtons());
 buildButtons();
+document.body.classList.add('no-anim');
 render();
+requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.remove('no-anim')));
 // 分が変わった瞬間に画面全体を更新し、それ以外は毎秒、乗車中カードの残り時間だけ更新する
 let lastRenderMin=Math.floor(Date.now()/60000);
 setInterval(()=>{
