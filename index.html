@@ -518,7 +518,7 @@ function buildButtons(){
     const ls=LEGS.filter(l=>l.sec===sec);
     for(let i=0;i<ls.length;i+=2){
       // 1段に「自宅 ― 行き・帰り ― 行き先の街」を横に並べる（ボタンを小さくして一覧と同時に見えるように）
-      const city = i===0 ? {svg:KOBE_SVG,label:'神戸',cls:'kobe'} : (sec==='jr'?{svg:ROOF_SVG,label:'大阪',cls:'osaka'}:{svg:WHEEL_SVG,label:'梅田',cls:'umeda'});
+      const city = i===0 ? {svg:KOBE_SVG,label:'神戸',cls:'kobe'} : (sec==='jr'?{svg:ROOF_SVG,label:'大阪',cls:'osaka'}:{svg:HK_PLAT_SVG,label:'梅田',cls:'umeda'});
       html+='<div class="route-row">'+'<div class="mk home">'+HOME_SVG+'自宅</div>'+[ls[i],ls[i+1]].map((l,k)=>{
         const pending=!DATA[l.id];
         return '<div class="leg-btn '+sec+(pending?' pending':'')+'" data-id="'+l.id+'" onclick="selectLeg(\''+l.id+'\')">'+
@@ -742,7 +742,7 @@ function pBuild(){
   // 区間
   // 通常モードと同じ並び：自宅 ― 行き・帰り ― 行き先の街
   const mk=(svg,label,cls,color)=>'<div class="mk '+cls+'"'+(color?' style="color:'+color+'"':'')+'>'+svg+label+'</div>';
-  const city={jr:[mk(KOBE_SVG,'神戸','','#c8202a'),mk(ROOF_SVG,'大阪','','#4a6a8a')],hk:[mk(KOBE_SVG,'神戸','','#c8202a'),mk(WHEEL_SVG,'梅田','','#5c1a1b')]};
+  const city={jr:[mk(KOBE_SVG,'神戸','','#c8202a'),mk(ROOF_SVG,'大阪','','#4a6a8a')],hk:[mk(KOBE_SVG,'神戸','','#c8202a'),mk(HK_PLAT_SVG,'梅田','','#5c1a1b')]};
   let h='';
   ['jr','hk'].forEach(sec=>{
     h+='<div class="psec '+sec+'"><div class="gh">🚃 '+(sec==='jr'?'JR神戸線':'阪急神戸線')+'</div>';
