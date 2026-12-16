@@ -264,8 +264,13 @@
   .info-row{margin-bottom:4px;gap:6px;}
   .info-btn{padding:5px 4px;font-size:12px;border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .info-btn .st{display:inline;font-size:12px;margin:0;}
-  .leg-btn{min-height:0;height:var(--btn-h,60px);transition:height .25s ease;overflow:hidden;}
+  .leg-btn{min-height:0;height:var(--btn-h,60px);transition:height .25s ease;}
   body.no-anim .leg-btn{transition:none;}
+  .section .leg-btn.riding{color:#fff;border-color:transparent;background:var(--sec-color);animation:ridingGlow 1.8s ease-in-out infinite;}
+  .section .leg-btn.riding .to{color:#fff;opacity:1;}
+  .section .leg-btn.riding::after{content:"🚃 乗車中";position:absolute;top:-9px;left:8px;background:#fff;color:var(--sec-color);border:1.5px solid var(--sec-color);font-size:10px;font-weight:bold;padding:0 7px;border-radius:8px;line-height:15px;}
+  @keyframes ridingGlow{0%,100%{box-shadow:0 3px 0 var(--sec-dark),0 0 0 0 var(--sec-color);}50%{box-shadow:0 3px 0 var(--sec-dark),0 0 0 6px rgba(255,255,255,0),0 0 14px 4px var(--sec-color);}}
+  @media (prefers-reduced-motion:reduce){.section .leg-btn.riding{animation:none;}}
   .leg-btn .from{font-size:16px;}
   .leg-btn .to{font-size:12px;margin-top:2px;}
   .result{margin-top:10px;flex:1 0 auto;}
@@ -592,7 +597,7 @@ function clearLeg(){
   document.querySelectorAll('.leg-btn').forEach(b=>b.classList.remove('active'));
   showDirection(null);
   document.getElementById('result').innerHTML='<div class="placeholder">↑乗る区間をタップ</div>';
-  sizeButtons();
+  render();
 }
 
 function markNote(leg,r){
@@ -622,7 +627,10 @@ function render(){
     if(selected){ clearLeg(); return; }
   }
   sizeButtons();
-  if(!selected) return;
+  // 乗車中は、乗った駅のボタンを光らせ、着く駅へ向かって線路の電車を走らせる（区間を選んでいる間は止める）
+  const riding = pinned && min>=pinned.d ? pinned.leg : null;
+  document.querySelectorAll('.leg-btn').forEach(b=>b.classList.toggle('riding', !selected && b.dataset.id===riding));
+  if(!selected){ showDirection(riding); return; }
 
   const leg=LEGS.find(l=>l.id===selected);
   let rows=DATA[leg.id][hol?'h':'w'].filter(r=>!r.irr||irrOK(day));
