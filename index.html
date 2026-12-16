@@ -200,6 +200,13 @@
   .dia-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;font-size:12px;color:#475467;}
   .dia-row button{border:1.5px solid #c9d1dc;background:#fff;border-radius:12px;padding:4px 10px;font-size:12px;font-weight:bold;color:#475467;cursor:pointer;font-family:inherit;}
   .dia-row button.on{background:var(--red);border-color:var(--red);color:#fff;}
+  .pick{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;background:#fff;border:2px solid #3b6fd8;border-radius:12px;box-shadow:0 2px 0 #b9cdf3;cursor:pointer;}
+  .pick .val{font-size:22px;font-weight:bold;color:var(--text);}
+  .pick .chg{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:bold;color:#fff;background:#3b6fd8;border-radius:8px;padding:3px 8px;}
+  .pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:none;margin:0;padding:0;font-size:16px;}
+  .pick-lbl{display:flex;align-items:center;justify-content:space-between;}
+  .reset-btn{border:1.5px solid #c9d1dc;background:#fff;border-radius:12px;padding:3px 10px;font-size:12px;font-weight:bold;color:#283b5c;cursor:pointer;font-family:inherit;}
+  .tr.late-row{opacity:0.55;}
   .time-note{font-size:11px;color:var(--muted);margin-top:4px;}
   .shift-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;}
   .shift-row button{border:1.5px solid #c9d1dc;background:#fff;border-radius:10px;padding:7px;font-size:13px;font-weight:bold;color:#283b5c;cursor:pointer;font-family:inherit;}
@@ -243,11 +250,11 @@
     <div class="leg-grid" id="pLegs"></div>
     <div class="lbl">日付</div>
     <div class="seg" id="pDays"></div>
-    <div class="date-pick" id="pDateWrap" style="display:none"><input type="date" id="pDate" onchange="pDateChanged()"></div>
+    <div class="date-pick" id="pDateWrap" style="display:none"><div class="lbl">📅 日付をタップして選ぶ</div><label class="pick"><span class="val" id="pDateVal"></span><span class="chg">▼変更</span><input type="date" id="pDate" onchange="pDateChanged()" oninput="pDateChanged()"></label></div>
     <div class="dia-row"><span id="pDia"></span><button id="pHolBtn" onclick="pToggleHol()">休日ダイヤで見る</button></div>
-    <div class="lbl">時刻</div>
+    <div class="lbl pick-lbl"><span>時刻</span><button class="reset-btn" onclick="pReset()">↺ 今に戻す</button></div>
     <div class="seg" id="pModes"></div>
-    <div style="margin-top:6px"><input type="time" id="pTime" onchange="pTimeChanged()" oninput="pTimeChanged()"></div>
+    <div class="lbl" id="pTimeLbl" style="margin-top:8px">⏰ 出発時刻をタップして選ぶ</div><label class="pick"><span class="val" id="pTimeVal"></span><span class="chg">▼変更</span><input type="time" id="pTime" onchange="pTimeChanged()" oninput="pTimeChanged()"></label>
     <div class="time-note">0〜2時台は、選んだ日の深夜（終電まで）として調べます</div>
     <div id="pResult"></div>
     <div class="plan-go" id="pGo"></div>
@@ -610,7 +617,8 @@ let planned=null;           // 予定の電車（端末に保存）
 try{ planned=JSON.parse(localStorage.getItem('plannedTrain')||'null'); }catch(e){ planned=null; }
 function savePlanned(){ try{ if(planned) localStorage.setItem('plannedTrain',JSON.stringify(planned)); else localStorage.removeItem('plannedTrain'); }catch(e){} }
 // シートの状態
-const P={leg:null, dayMode:'today', date:null, mode:'dep', time:null, hol:null, rows:[], sel:-1};
+const P={leg:null, dayMode:'today', date:null, mode:'dep', time:null, hol:null, rows:[], sel:-1, start:null};
+const P_COUNT=6;   // 一覧の本数（前の電車／次の電車で、この本数ずつ切り替える）
 
 function parseYmd(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
 function addDays(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); return x; }
@@ -639,6 +647,18 @@ function setTimeMin(v){
   const h=Math.floor(v/60)%24, m=v%60;
   P.time=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
   document.getElementById('pTime').value=P.time;
+  P.start=null;
+  pShowTime();
+}
+function pShowTime(){
+  const v=document.getElementById('pTimeVal'); if(v) v.textContent=P.time||'--:--';
+  const l=document.getElementById('pTimeLbl'); if(l) l.textContent='⏰ '+(P.mode==='arr'?'到着時刻':'出発時刻')+'をタップして選ぶ';
+}
+function pReset(){
+  const {min}=serviceNow();
+  P.dayMode='today'; P.date=null; P.hol=null; P.sel=-1;
+  setTimeMin(Math.ceil((min+1)/10)*10);
+  pBuild();
 }
 
 function openPlanner(opt){
@@ -682,7 +702,7 @@ function pBuild(){
     '<button class="chip plain'+(P.dayMode===k?' on':'')+'" onclick="pSetDay(\''+k+'\')">'+t+'</button>').join('');
   const dw=document.getElementById('pDateWrap'); dw.style.display=P.dayMode==='date'?'block':'none';
   const pd=document.getElementById('pDate');
-  if(P.dayMode==='date'){ if(!P.date) P.date=ymd(addDays(serviceNow().day,2)); pd.value=P.date; pd.min=ymd(serviceNow().day); }
+  if(P.dayMode==='date'){ if(!P.date) P.date=ymd(addDays(serviceNow().day,2)); pd.value=P.date; pd.min=ymd(serviceNow().day); const dd=parseYmd(P.date); document.getElementById('pDateVal').textContent=dd.getFullYear()+'/'+(dd.getMonth()+1)+'/'+dd.getDate()+'('+WD[dd.getDay()]+')'; }
   // ダイヤ
   const d=pDay(), auto=autoHoliday(d), hol=pHoliday();
   document.getElementById('pDia').innerHTML=(d.getMonth()+1)+'/'+d.getDate()+'('+WD[d.getDay()]+') <span class="badge '+(hol?'holiday':'weekday')+'">'+(hol?'土休日ダイヤ':'平日ダイヤ')+(P.hol!==null&&hol!==auto?'（手動）':'')+'</span>';
@@ -693,15 +713,17 @@ function pBuild(){
   // 出発／到着
   document.getElementById('pModes').innerHTML=[['dep','この時刻に出発'],['arr','この時刻までに到着']].map(([k,t])=>
     '<button class="chip plain'+(P.mode===k?' on':'')+'" onclick="pSetMode(\''+k+'\')">'+t+'</button>').join('');
+  pShowTime();
   pSearch();
 }
-function pSetLeg(id){ P.leg=id; P.sel=-1; pBuild(); }
-function pSetDay(k){ P.dayMode=k; P.hol=null; P.sel=-1; pBuild(); }
-function pDateChanged(){ const v=document.getElementById('pDate').value; if(v){ P.date=v; P.hol=null; P.sel=-1; pBuild(); } }
-function pToggleHol(){ const auto=autoHoliday(pDay()); P.hol=(P.hol!==null&&P.hol!==auto)?null:!auto; P.sel=-1; pBuild(); }
-function pSetMode(k){ P.mode=k; P.sel=-1; pBuild(); }
-function pTimeChanged(){ const v=document.getElementById('pTime').value; if(v&&v!==P.time){ P.time=v; P.sel=-1; pSearch(); } }
-function pShift(n){ const m=pMin(); if(m==null) return; setTimeMin(m+n); P.sel=-1; pSearch(); }
+function pSetLeg(id){ P.leg=id; P.sel=-1; P.start=null; pBuild(); }
+function pSetDay(k){ P.dayMode=k; P.hol=null; P.sel=-1; P.start=null; pBuild(); }
+function pDateChanged(){ const v=document.getElementById('pDate').value; if(v&&v!==P.date){ P.date=v; P.hol=null; P.sel=-1; P.start=null; pBuild(); } }
+function pToggleHol(){ const auto=autoHoliday(pDay()); P.hol=(P.hol!==null&&P.hol!==auto)?null:!auto; P.sel=-1; P.start=null; pBuild(); }
+function pSetMode(k){ P.mode=k; P.sel=-1; P.start=null; pBuild(); }
+function pTimeChanged(){ const v=document.getElementById('pTime').value; if(v&&v!==P.time){ P.time=v; P.sel=-1; P.start=null; pShowTime(); pSearch(); } }
+// 前の電車／次の電車：一覧を P_COUNT 本ずつ切り替える
+function pPage(dir){ if(P.start==null) return; P.start+=(P.mode==='arr'?-dir:dir)*P_COUNT; P.sel=-1; pSearch(); }
 
 function pSearch(){
   const res=document.getElementById('pResult');
@@ -710,17 +732,26 @@ function pSearch(){
   if(!leg||!DATA[leg.id]||min==null){ res.innerHTML=''; pRenderGo(); return; }
   const day=pDay();
   const all=DATA[leg.id][pHoliday()?'h':'w'].filter(r=>!r.irr||irrOK(day));
-  let rows, okRow=null;
+  // 出発指定：発車順。到着指定：遅く出る順（いちばん上が「これで間に合う」電車）
+  let list, base;
   if(P.mode==='dep'){
-    rows=all.filter(r=>r.d>=min).slice(0,10);
+    list=all.slice();
+    base=list.findIndex(r=>r.d>=min); if(base<0) base=list.length;
   } else {
-    // 指定時刻までに着く電車を、遅く出るほうから8本（表示は発車順）
-    rows=all.filter(r=>r.a!=null&&r.a<=min).sort((x,y)=>y.d-x.d).slice(0,8).sort((x,y)=>x.d-y.d);
-    okRow=rows.length?rows[rows.length-1]:null;
+    list=all.filter(r=>r.a!=null).sort((x,y)=>y.d-x.d);
+    base=list.findIndex(r=>r.a<=min); if(base<0) base=list.length;
   }
+  if(P.start==null) P.start=base;
+  P.start=Math.max(0,Math.min(P.start,Math.max(0,list.length-1)));
+  const rows=list.slice(P.start,P.start+P_COUNT);
+  const okRow=P.mode==='arr'?(list[base]||null):null;
   P.rows=rows;
-  const shift='<div class="shift-row"><button onclick="pShift(-60)">◀ 1時間前</button><button onclick="pShift(60)">1時間後 ▶</button></div>';
-  const head='<div class="lbl" style="margin-top:14px">'+leg.from+' → '+leg.to+'　'+dayLabel(ymd(day),serviceNow().day)+' '+fmt(min)+(P.mode==='dep'?' 以降に出発':' までに'+leg.arrAt+'着')+'</div>';
+  // 前の電車＝早い時刻の側、次の電車＝遅い時刻の側
+  const hasEarlier = P.mode==='dep' ? P.start>0 : P.start+P_COUNT<list.length;
+  const hasLater   = P.mode==='dep' ? P.start+P_COUNT<list.length : P.start>0;
+  const shift='<div class="shift-row"><button onclick="pPage(-1)"'+(hasEarlier?'':' disabled style="opacity:.4"')+'>◀ 前の電車</button><button onclick="pPage(1)"'+(hasLater?'':' disabled style="opacity:.4"')+'>次の電車 ▶</button></div>';
+  const head='<div class="lbl" style="margin-top:14px">'+leg.from+' → '+leg.to+'　'+dayLabel(ymd(day),serviceNow().day)+' '+fmt(min)+(P.mode==='dep'?' 以降に出発':' までに'+leg.arrAt+'着')+
+    (P.start!==base?'<br><span style="font-weight:normal">（前後の電車を表示中）</span>':'')+'</div>';
   if(!rows.length){
     res.innerHTML=head+shift+'<div class="no-train">'+(P.mode==='dep'?'この時刻より後の電車はありません':'この時刻までに着く電車はありません')+'</div>';
     pRenderGo(); return;
@@ -735,13 +766,15 @@ function pSearch(){
   const dayStr=ymd(day);
   let html=head+shift+'<div class="list">';
   rows.forEach((r,i)=>{
-    const later=rows.slice(i+1).find(x=>beats(x,r));
+    const later=rows.filter(x=>x.d>r.d&&beats(x,r)).sort((x,y)=>x.d-y.d)[0];
     const notes=markNote(leg,r);
+    const late=P.mode==='arr'&&r.a>min;
+    if(late) notes.unshift(fmt(min)+'までに間に合いません');
     if(later){ for(let k=notes.length-1;k>=0;k--){ if(notes[k].includes('後の')) notes.splice(k,1); } notes.push(fmt(later.d)+'発の'+later.ty+'が先着'); }
     const dest=(r.to||leg.defDest);
     const isPlan=planned&&planned.leg===leg.id&&planned.day===dayStr&&planned.d===r.d;
     const right = P.mode==='arr' ? (r===okRow?'<span class="tag ok-tag">これで間に合う</span>':'') : '';
-    html+='<div class="tr'+(later?' overtaken':'')+(r===best?' best-row':'')+(isPlan?' planned-row':'')+(P.sel===i?' sel':'')+'" onclick="pPick('+i+')">'+
+    html+='<div class="tr'+(later?' overtaken':'')+(late?' late-row':'')+(r===best?' best-row':'')+(isPlan?' planned-row':'')+(P.sel===i?' sel':'')+'" onclick="pPick('+i+')">'+
       '<div class="t">'+fmt(r.d)+'</div>'+
       '<div class="info"><div class="line1">'+typeTag(leg.sec,r.ty)+(r.sub?'<span class="tag sub">'+r.sub+'</span>':'')+
         '<span>'+(dest?dest+'行':'')+'</span>'+(r===best?'<span class="tag best-tag">先着</span>':'')+(isPlan?'<span class="tag" style="background:#283b5c">予定</span>':'')+'</div>'+
