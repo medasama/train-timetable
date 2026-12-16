@@ -253,26 +253,33 @@
   .route-row.dir-right .rail .runner,.route-row.dir-left .rail .runner{width:22px;margin-left:-11px;}
   .rail .runner svg{width:22px;height:12px;}
   .section .leg-btn.dest::after{top:-8px;right:6px;font-size:9px;padding:0 6px;}
-  .clock{margin-bottom:8px;}
-  .info-row{margin-bottom:6px;}
-  .info-btn{padding:6px 4px;}
-  .plan-open-btn{padding:7px 4px;margin-bottom:6px;}
+  /* 上部を2段に：1段目＝時刻・ダイヤ＋時間指定・休日ダイヤ、2段目＝運行情報の細い札 */
+  .top-bar{display:flex;align-items:center;gap:6px;margin-bottom:8px;}
+  .top-bar .clock{flex:1;min-width:0;text-align:left;margin:0;font-size:16px;font-weight:bold;color:var(--text);white-space:nowrap;}
+  .top-bar .clock .badge{font-size:12px;margin-left:4px;}
+  .top-bar .plan-open-btn{width:auto;margin:0;padding:6px 10px;font-size:12px;border-radius:14px;white-space:nowrap;}
+  .top-bar .override-btn{position:static;padding:6px 10px;white-space:nowrap;}
+  .info-row{margin-bottom:4px;gap:6px;}
+  .info-btn{padding:5px 4px;font-size:12px;border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .info-btn .st{display:inline;font-size:12px;margin:0;}
+  .leg-btn{min-height:60px;}
+  .leg-btn .from{font-size:16px;}
+  .leg-btn .to{font-size:12px;margin-top:2px;}
   .result{margin-top:10px;flex:1 0 auto;}
   .foot{margin-top:auto;padding-top:14px;}
 </style>
 </head>
 <body>
 <div class="manual-banner">手動：休日ダイヤ中</div>
-<div class="header-row">
-  <h1>🚃 電車時刻</h1>
+<div class="top-bar">
+  <div class="clock" id="clock">--:--</div>
+  <button class="plan-open-btn" onclick="openPlanner()">🕒 時間指定</button>
   <button class="override-btn" id="overrideBtn" onclick="toggleOverride()">休日ダイヤ</button>
 </div>
-<div class="clock" id="clock">--:--</div>
 
-<button class="plan-open-btn" onclick="openPlanner()">🕒 時間を指定して調べる（帰りの電車・明日の朝など）</button>
 <div class="info-row">
-  <a class="info-btn jr" id="infoJR" href="https://trafficinfo.westjr.co.jp/kinki.html" target="_blank" rel="noopener"><span class="ic">⚠️</span>JR 運行情報<span class="st" id="stJR">確認中…</span></a>
-  <a class="info-btn hk" id="infoHK" href="https://www.hankyu.co.jp/railinfo/" target="_blank" rel="noopener"><span class="ic">⚠️</span>阪急 運行情報<span class="st" id="stHK">確認中…</span></a>
+  <a class="info-btn jr" id="infoJR" href="https://trafficinfo.westjr.co.jp/kinki.html" target="_blank" rel="noopener"><span class="ic">⚠️</span>JR <span class="st" id="stJR">確認中…</span></a>
+  <a class="info-btn hk" id="infoHK" href="https://www.hankyu.co.jp/railinfo/" target="_blank" rel="noopener"><span class="ic">⚠️</span>阪急 <span class="st" id="stHK">確認中…</span></a>
 </div>
 <div id="plan"></div>
 <div id="pinned"></div>
