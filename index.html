@@ -207,6 +207,8 @@
   .pick-lbl{display:flex;align-items:center;justify-content:space-between;}
   .reset-btn{border:1.5px solid #c9d1dc;background:#fff;border-radius:12px;padding:3px 10px;font-size:12px;font-weight:bold;color:#283b5c;cursor:pointer;font-family:inherit;}
   .tr.late-row{opacity:0.55;}
+  .update-toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translate(-50%,-20px);z-index:100;background:#1b7a3d;color:#fff;font-size:14px;font-weight:bold;padding:9px 18px;border-radius:20px;box-shadow:0 4px 12px rgba(0,0,0,0.25);opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;white-space:nowrap;}
+  .update-toast.show{opacity:1;transform:translate(-50%,0);}
   .time-note{font-size:11px;color:var(--muted);margin-top:4px;}
   .shift-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;}
   .shift-row button{border:1.5px solid #c9d1dc;background:#fff;border-radius:10px;padding:7px;font-size:13px;font-weight:bold;color:#283b5c;cursor:pointer;font-family:inherit;}
@@ -848,9 +850,19 @@ async function checkUpdate(){
     const tag=r.headers.get('etag')||r.headers.get('last-modified');
     if(!tag) return;
     if(pageTag===null){ pageTag=tag; return; }
-    if(tag!==pageTag) location.reload();
+    if(tag!==pageTag){ try{ sessionStorage.setItem('justUpdated','1'); }catch(e){} location.reload(); }
   }catch(e){}
 }
+// 新しい版に読み込み直した直後に「更新しました」を一瞬出す
+(function(){
+  let f=null; try{ f=sessionStorage.getItem('justUpdated'); sessionStorage.removeItem('justUpdated'); }catch(e){}
+  if(!f) return;
+  const t=document.createElement('div'); t.className='update-toast'; t.textContent='✅ 最新の版に更新しました';
+  document.body.appendChild(t);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>t.classList.add('show')));
+  setTimeout(()=>t.classList.remove('show'),2500);
+  setTimeout(()=>t.remove(),3000);
+})();
 checkUpdate();
 loadStatus();
 setInterval(()=>{ if(document.visibilityState==='visible'){ checkUpdate(); loadStatus(); } },120000);
