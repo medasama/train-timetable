@@ -150,7 +150,8 @@
   .info-btn.calm{background:#eef2f6;color:#475467;border-color:#d0d7de;}
   .info-btn.soft{background:#fff6dc;color:#8a5a00;border-color:#efc75e;}
   .info-btn.orange{background:#e8710a;color:#fff;border-color:#e8710a;}
-  .close-row{display:flex;justify-content:flex-end;margin-bottom:6px;}
+  .close-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;}
+  .list-head{font-size:13px;font-weight:bold;color:#475467;}
   .close-btn{border:1.5px solid #d9dee3;background:var(--card);border-radius:14px;padding:5px 14px;font-size:12px;font-weight:bold;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent;}
   .delay-alert{background:var(--red);color:#fff;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:bold;margin-bottom:10px;}
   .delay-alert.warn{background:#fff1d6;color:#8a4b00;border:1.5px solid #f0b400;}
@@ -209,8 +210,13 @@
   .tr .arrt{font-weight:bold;font-size:14px;color:var(--text);}
   .tr .arrt.late{color:var(--red);}
   .leg-rows{display:flex;flex-direction:column;gap:6px;}
-  .leg-rows .gh{font-size:11px;font-weight:bold;margin-top:2px;}
-  .leg-rows .gh.jr{color:var(--jr-blue);} .leg-rows .gh.hk{color:var(--hankyu);}
+  .psec{border-radius:14px;overflow:hidden;border:1.5px solid var(--sec-line);background:linear-gradient(180deg,var(--sec-bg) 0%,#fff 90%);padding:0 6px 6px;display:flex;flex-direction:column;gap:6px;}
+  .psec.jr{--sec-color:var(--jr-blue);--sec-dark:#004f8c;--sec-bg:#e6f0fa;--sec-line:#bfd6ee;}
+  .psec.hk{--sec-color:var(--hankyu);--sec-dark:#4a1314;--sec-bg:#f7efed;--sec-line:#e3cdca;}
+  .psec .gh{margin:0 -6px;padding:5px 10px;font-size:12px;font-weight:bold;color:#fff;letter-spacing:0.06em;background:linear-gradient(180deg,var(--sec-color),var(--sec-dark));}
+  .psec.hk .gh{border-top:3px solid #e8dcc0;}
+  .psec .chip{border-color:var(--sec-line);}
+  .leg-rows{gap:10px !important;}
   .leg-line{display:grid;grid-template-columns:26px 1fr 1fr 26px;gap:5px;align-items:center;}
   .leg-line .mk{display:flex;flex-direction:column;align-items:center;font-size:9px;font-weight:bold;line-height:1.1;}
   .leg-line .mk svg{width:24px;height:24px;display:block;}
@@ -496,6 +502,19 @@ function selectLeg(id){
   document.querySelectorAll('.leg-btn').forEach(b=>b.classList.toggle('active',b.dataset.id===id));
   showDirection(id);
   render();
+  peekList(id);
+}
+// 区間を選んだら、一覧の最初の1本が画面の下に見えるところまで軽くスクロールする（押したボタンは画面に残す）
+function peekList(id){
+  const btn=document.querySelector('.leg-btn[data-id="'+id+'"]');
+  const res=document.getElementById('result');
+  const first=res.querySelector('.tr')||res.querySelector('.no-train');
+  if(!btn||!first) return;
+  const y=window.scrollY, vh=window.innerHeight;
+  const need=first.getBoundingClientRect().bottom+y-vh+12;
+  const keep=btn.getBoundingClientRect().top+y-12;
+  const target=Math.min(need,keep);
+  if(target>y+4) window.scrollTo({top:target,behavior:'smooth'});
 }
 // 進行方向の表示：選んだ段の線路に、行き先へ向かって走る電車を出し、行き先側のボタンに「到着」を付ける
 function showDirection(id){
@@ -579,7 +598,7 @@ function render(){
   const up=rows.filter(r=>r.d>=min).slice(0,7);
   lastUp=up;
   const res=document.getElementById('result');
-  const closeRow='<div class="close-row"><button class="close-btn" onclick="clearLeg()">✕ 閉じる</button></div>';
+  const closeRow='<div class="close-row"><span class="list-head">▼ 時刻の一覧（'+leg.from+' → '+leg.to+'）</span><button class="close-btn" onclick="clearLeg()">✕ 閉じる</button></div>';
   if(!up.length){ res.innerHTML=closeRow+'<div class="no-train">本日の運転は終了しました</div>'; return; }
 
   // x が r より「はっきり」先に着くか。どちらかが推定（頃）のときは、1分差以内はほぼ同時とみなす
@@ -700,12 +719,13 @@ function pBuild(){
   const city={jr:[mk(KOBE_SVG,'神戸','','#c8202a'),mk(ROOF_SVG,'大阪','','#4a6a8a')],hk:[mk(KOBE_SVG,'神戸','','#c8202a'),mk(WHEEL_SVG,'梅田','','#5c1a1b')]};
   let h='';
   ['jr','hk'].forEach(sec=>{
-    h+='<div class="gh '+sec+'">'+(sec==='jr'?'JR神戸線':'阪急神戸線')+'</div>';
+    h+='<div class="psec '+sec+'"><div class="gh">🚃 '+(sec==='jr'?'JR神戸線':'阪急神戸線')+'</div>';
     const ls=LEGS.filter(l=>l.sec===sec);
     for(let i=0;i<ls.length;i+=2){
       h+='<div class="leg-line">'+mk(HOME_SVG,'自宅','home')+[ls[i],ls[i+1]].map(l=>
         '<button class="chip '+sec+(P.leg===l.id?' on':'')+'" onclick="pSetLeg(\''+l.id+'\')">'+l.from+' → '+l.to+'</button>').join('')+city[sec][i/2]+'</div>';
     }
+    h+='</div>';
   });
   document.getElementById('pLegs').innerHTML=h;
   // 日付
