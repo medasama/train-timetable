@@ -255,10 +255,12 @@
   .section .leg-btn.dest::after{top:-8px;right:6px;font-size:9px;padding:0 6px;}
   /* 上部を2段に：1段目＝時刻・ダイヤ＋時間指定・休日ダイヤ、2段目＝運行情報の細い札 */
   .top-bar{display:flex;align-items:center;gap:6px;margin-bottom:8px;}
-  .top-bar .clock{flex:1;min-width:0;text-align:left;margin:0;font-size:16px;font-weight:bold;color:var(--text);white-space:nowrap;}
-  .top-bar .clock .badge{font-size:12px;margin-left:4px;}
-  .top-bar .plan-open-btn{width:auto;margin:0;padding:6px 10px;font-size:12px;border-radius:14px;white-space:nowrap;}
-  .top-bar .override-btn{position:static;padding:6px 10px;white-space:nowrap;}
+  .dia-btn{flex:0 0 auto;border:1.5px solid transparent;border-radius:14px;padding:8px 10px;font-size:13px;font-weight:bold;cursor:pointer;font-family:inherit;white-space:nowrap;-webkit-tap-highlight-color:transparent;}
+  .dia-btn .sw{display:inline-block;margin-left:5px;padding:0 5px;border:1px solid currentColor;border-radius:6px;font-size:10px;line-height:15px;vertical-align:1px;opacity:0.85;}
+  .dia-btn.weekday{background:#dbeafe;color:var(--blue-dark);border-color:#b7cff0;}
+  .dia-btn.holiday{background:#fde2e2;color:var(--red);border-color:#f3b9b9;}
+  .dia-btn.manual{background:var(--red);color:#fff;}
+  .top-bar .plan-open-btn{flex:1;min-width:0;width:auto;margin:0;padding:8px 6px;font-size:13px;border-radius:14px;white-space:nowrap;background:#283b5c;color:#fff;border-color:#283b5c;box-shadow:0 2px 0 #18253b;}
   .info-row{margin-bottom:4px;gap:6px;}
   .info-btn{padding:5px 4px;font-size:12px;border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .info-btn .st{display:inline;font-size:12px;margin:0;}
@@ -270,11 +272,10 @@
 </style>
 </head>
 <body>
-<div class="manual-banner">手動：休日ダイヤ中</div>
+<div class="manual-banner" id="manualBanner">手動：休日ダイヤ中</div>
 <div class="top-bar">
-  <div class="clock" id="clock">--:--</div>
-  <button class="plan-open-btn" onclick="openPlanner()">🕒 時間指定</button>
-  <button class="override-btn" id="overrideBtn" onclick="toggleOverride()">休日ダイヤ</button>
+  <button class="dia-btn" id="clock" onclick="toggleOverride()">平日ダイヤ</button>
+  <button class="plan-open-btn" onclick="openPlanner()">🕒 時間を指定して調べる</button>
 </div>
 
 <div class="info-row">
@@ -332,7 +333,8 @@ const HOLIDAYS = new Set([
   '2027-07-19','2027-08-11','2027-09-20','2027-09-23','2027-10-11','2027-11-03','2027-11-23'
 ]);
 
-let manualHoliday = false;
+// 手動切替：自動の判定（平日／土休日）と逆のダイヤにする
+let manualFlip = false;
 let selected = null;
 // 路線ごとの運行状況（/api/status から取得）
 let lineStatus = {jr:null, hk:null};
@@ -449,9 +451,8 @@ function typeTag(sec,ty){
 }
 
 function toggleOverride(){
-  manualHoliday=!manualHoliday;
-  document.getElementById('overrideBtn').classList.toggle('on',manualHoliday);
-  document.body.classList.toggle('manual-mode',manualHoliday);
+  manualFlip=!manualFlip;
+  document.body.classList.toggle('manual-mode',manualFlip);
   render();
 }
 
@@ -605,10 +606,12 @@ function markNote(leg,r){
 
 function render(){
   const {now,min,day}=serviceNow();
-  const auto=autoHoliday(day), hol=manualHoliday||auto;
-  let bc=hol?'holiday':'weekday', bt=hol?'土休日ダイヤ':'平日ダイヤ';
-  if(manualHoliday&&!auto){bc='manual';bt='手動で土休日ダイヤ';}
-  document.getElementById('clock').innerHTML=now.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+' <span class="badge '+bc+'">'+bt+'</span>';
+  const auto=autoHoliday(day), hol=manualFlip?!auto:auto;
+  const dia=hol?'土休日ダイヤ':'平日ダイヤ';
+  const cb=document.getElementById('clock');
+  cb.className='dia-btn '+(manualFlip?'manual':(hol?'holiday':'weekday'));
+  cb.innerHTML=(manualFlip?'手動：':'')+dia+'<span class="sw">切替</span>';
+  document.getElementById('manualBanner').textContent='手動で'+dia+'に切り替え中';
   renderPlan(min,day);
   renderPinned(min,day);
   if(!selected) return;
