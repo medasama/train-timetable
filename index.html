@@ -206,6 +206,8 @@
   .leg-line .chip.leg .f{font-size:14px;font-weight:bold;}
   .leg-line .chip.leg .t{font-size:11px;font-weight:bold;opacity:0.8;margin-top:1px;}
   .psec.jr .chip.leg:not(.on) .t{color:var(--jr-blue);} .psec.hk .chip.leg:not(.on) .t{color:var(--hankyu);}
+  .leg-line .chip.leg.dest{height:66px;border:2px dashed var(--sec-color);}
+  .leg-line .chip.leg.dest .f{font-size:16px;}
   .leg-line .chip.leg.on{height:66px;box-shadow:0 3px 0 var(--sec-dark);}
   .leg-line .chip.leg.on .f{font-size:17px;}
   .leg-line .chip.leg.on .t{font-size:12px;opacity:1;}
@@ -275,7 +277,8 @@
   .info-btn .st{display:inline;font-size:12px;margin:0;}
   .leg-btn{min-height:0;height:var(--btn-h,60px);transition:height .25s ease;}
   /* 区間を選んでいる間は、選んだボタンだけ大きく（ほかは少し小さく） */
-  .section .leg-btn.active{height:84px;}
+  .section .leg-btn.active,body.has-sel .section .leg-btn.dest{height:84px;}
+  body.has-sel .section .leg-btn.dest .from{font-size:18px;}
   .section .leg-btn.active .from{font-size:19px;}
   .section .leg-btn.active .to{font-size:13px;}
   body.no-anim .leg-btn{transition:none;}
@@ -775,7 +778,7 @@ function pBuild(){
     const ls=LEGS.filter(l=>l.sec===sec);
     for(let i=0;i<ls.length;i+=2){
       h+='<div class="leg-line">'+mk(HOME_SVG,'自宅','home')+[ls[i],ls[i+1]].map(l=>
-        '<button class="chip leg '+sec+(P.leg===l.id?' on':'')+'" onclick="pSetLeg(\''+l.id+'\')"><span class="f">'+l.from+'発</span><span class="t">→ '+l.to+'</span></button>').join('')+city[sec][i/2]+'</div>';
+        '<button class="chip leg '+sec+(P.leg===l.id?' on':'')+((P.leg!==l.id&&(P.leg===ls[i].id||P.leg===ls[i+1].id))?' dest':'')+'" onclick="pSetLeg(\''+l.id+'\')"><span class="f">'+l.from+'発</span><span class="t">→ '+l.to+'</span></button>').join('')+city[sec][i/2]+'</div>';
     }
     h+='</div>';
   });
@@ -915,6 +918,7 @@ const BTN_MIN=60, BTN_MAX=110, BTN_SEL=52;   // BTN_SEL：区間を選んでい�
 function sizeButtons(){
   const b=document.body, rows=document.querySelectorAll('#buttons .route-row').length||4;
   const cur=parseFloat(getComputedStyle(b).getPropertyValue('--btn-h'))||BTN_MIN;
+  b.classList.toggle('has-sel',!!selected);
   let h=selected?BTN_SEL:BTN_MIN;
   if(!selected){
     // 今の高さのまま、中身だけの高さを測って、画面に余る分を各段に配る
