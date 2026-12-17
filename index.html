@@ -265,6 +265,10 @@
   .info-btn{padding:5px 4px;font-size:12px;border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .info-btn .st{display:inline;font-size:12px;margin:0;}
   .leg-btn{min-height:0;height:var(--btn-h,60px);transition:height .25s ease;}
+  /* 区間を選んでいる間は、選んだボタンだけ大きく（ほかは少し小さく） */
+  .section .leg-btn.active{height:84px;}
+  .section .leg-btn.active .from{font-size:19px;}
+  .section .leg-btn.active .to{font-size:13px;}
   body.no-anim .leg-btn{transition:none;}
   .section .leg-btn.riding{color:#fff;border-color:transparent;background:var(--sec-color);animation:ridingGlow 1.8s ease-in-out infinite;}
   .section .leg-btn.riding .to{color:#fff;opacity:1;}
@@ -899,11 +903,11 @@ function renderPlan(min,day){
 }
 
 // 区間ボタンの高さ：選ぶ前は画面の下まで広げる（最大110px）、選んだら60pxに縮めて一覧を見せる
-const BTN_MIN=60, BTN_MAX=110;
+const BTN_MIN=60, BTN_MAX=110, BTN_SEL=52;   // BTN_SEL：区間を選んでいる間の、選んでいないボタンの高さ
 function sizeButtons(){
   const b=document.body, rows=document.querySelectorAll('#buttons .route-row').length||4;
   const cur=parseFloat(getComputedStyle(b).getPropertyValue('--btn-h'))||BTN_MIN;
-  let h=BTN_MIN;
+  let h=selected?BTN_SEL:BTN_MIN;
   if(!selected){
     // 今の高さのまま、中身だけの高さを測って、画面に余る分を各段に配る
     b.classList.add('no-anim');
