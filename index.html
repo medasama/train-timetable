@@ -200,9 +200,18 @@
   .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;}
   .date-pick{margin-top:6px;}
   .sheet input[type=date],.sheet input[type=time]{width:100%;font-size:20px;font-weight:bold;padding:8px 10px;border:1.5px solid #c9d1dc;border-radius:10px;background:#fff;color:var(--text);font-family:inherit;min-height:46px;-webkit-appearance:none;appearance:none;text-align:center;}
-  .dia-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;font-size:12px;color:#475467;}
-  .dia-row button{border:1.5px solid #c9d1dc;background:#fff;border-radius:12px;padding:4px 10px;font-size:12px;font-weight:bold;color:#475467;cursor:pointer;font-family:inherit;}
-  .dia-row button.on{background:var(--red);border-color:var(--red);color:#fff;}
+  .dia-row{display:flex;margin-top:6px;}
+  .leg-line{align-items:center !important;}
+  .leg-line .chip.leg{display:flex;flex-direction:column;justify-content:center;height:50px;padding:4px 2px;transition:height .2s ease;}
+  .leg-line .chip.leg .f{font-size:14px;font-weight:bold;}
+  .leg-line .chip.leg .t{font-size:11px;font-weight:bold;opacity:0.8;margin-top:1px;}
+  .psec.jr .chip.leg:not(.on) .t{color:var(--jr-blue);} .psec.hk .chip.leg:not(.on) .t{color:var(--hankyu);}
+  .leg-line .chip.leg.on{height:66px;box-shadow:0 3px 0 var(--sec-dark);}
+  .leg-line .chip.leg.on .f{font-size:17px;}
+  .leg-line .chip.leg.on .t{font-size:12px;opacity:1;}
+  .sheet .list .tr.sel{padding:16px 12px;grid-template-columns:70px 1fr auto;}
+  .sheet .list .tr.sel .t{font-size:24px;color:#283b5c;}
+  .sheet .list .tr.sel .arrt{font-size:16px;}
   .pick{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;background:#fff;border:2px solid #3b6fd8;border-radius:12px;box-shadow:0 2px 0 #b9cdf3;cursor:pointer;}
   .pick .val{font-size:22px;font-weight:bold;color:var(--text);}
   .pick .chg{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:bold;color:#fff;background:#3b6fd8;border-radius:8px;padding:3px 8px;}
@@ -311,7 +320,7 @@
     <div class="lbl">日付</div>
     <div class="seg" id="pDays"></div>
     <div class="date-pick" id="pDateWrap" style="display:none"><div class="lbl">📅 日付をタップして選ぶ</div><label class="pick"><span class="val" id="pDateVal"></span><span class="chg">▼変更</span><input type="date" id="pDate" onchange="pDateChanged()" oninput="pDateChanged()"></label></div>
-    <div class="dia-row"><span id="pDia"></span><button id="pHolBtn" onclick="pToggleHol()">休日ダイヤで見る</button></div>
+    <div class="dia-row"><button class="dia-btn" id="pDia" onclick="pToggleHol()"></button></div>
     <div class="lbl">時刻</div>
     <div class="seg" id="pModes"></div>
     <div class="lbl" id="pTimeLbl" style="margin-top:8px">⏰ 出発時刻をタップして選ぶ</div><label class="pick"><span class="val" id="pTimeVal"></span><span class="chg">▼変更</span><input type="time" id="pTime" onchange="pTimeChanged()" oninput="pTimeChanged()"></label>
@@ -766,7 +775,7 @@ function pBuild(){
     const ls=LEGS.filter(l=>l.sec===sec);
     for(let i=0;i<ls.length;i+=2){
       h+='<div class="leg-line">'+mk(HOME_SVG,'自宅','home')+[ls[i],ls[i+1]].map(l=>
-        '<button class="chip '+sec+(P.leg===l.id?' on':'')+'" onclick="pSetLeg(\''+l.id+'\')">'+l.from+' → '+l.to+'</button>').join('')+city[sec][i/2]+'</div>';
+        '<button class="chip leg '+sec+(P.leg===l.id?' on':'')+'" onclick="pSetLeg(\''+l.id+'\')"><span class="f">'+l.from+'発</span><span class="t">→ '+l.to+'</span></button>').join('')+city[sec][i/2]+'</div>';
     }
     h+='</div>';
   });
@@ -779,11 +788,10 @@ function pBuild(){
   if(P.dayMode==='date'){ if(!P.date) P.date=ymd(addDays(serviceNow().day,2)); pd.value=P.date; pd.min=ymd(serviceNow().day); const dd=parseYmd(P.date); document.getElementById('pDateVal').textContent=dd.getFullYear()+'/'+(dd.getMonth()+1)+'/'+dd.getDate()+'('+WD[dd.getDay()]+')'; }
   // ダイヤ
   const d=pDay(), auto=autoHoliday(d), hol=pHoliday();
-  document.getElementById('pDia').innerHTML=(d.getMonth()+1)+'/'+d.getDate()+'('+WD[d.getDay()]+') <span class="badge '+(hol?'holiday':'weekday')+'">'+(hol?'土休日ダイヤ':'平日ダイヤ')+(P.hol!==null&&hol!==auto?'（手動）':'')+'</span>';
-  const hb=document.getElementById('pHolBtn');
-  hb.textContent=auto?'平日ダイヤで見る':'休日ダイヤで見る';
-  hb.classList.toggle('on',P.hol!==null&&P.hol!==auto);
-  if(P.hol!==null&&P.hol!==auto) hb.textContent='自動の判定に戻す';
+  // 通常モードと同じく、ダイヤの札を押すと切り替え（もう一度押すと自動に戻る）
+  const man=P.hol!==null&&hol!==auto, pb=document.getElementById('pDia');
+  pb.className='dia-btn '+(man?'manual':(hol?'holiday':'weekday'));
+  pb.innerHTML=(d.getMonth()+1)+'/'+d.getDate()+'('+WD[d.getDay()]+')　'+(man?'手動：':'')+(hol?'土休日ダイヤ':'平日ダイヤ')+'<span class="sw">切替</span>';
   // 出発／到着
   document.getElementById('pModes').innerHTML=[['dep','<b>出発</b>時刻'],['arr','<b>到着</b>時刻']].map(([k,t])=>
     '<button class="chip plain mode'+(P.mode===k?' on':'')+'" onclick="pSetMode(\''+k+'\')">'+t+'</button>').join('');
