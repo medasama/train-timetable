@@ -467,7 +467,7 @@ function tickPinned(){
   const lb=document.getElementById('pinLabel');
   if(lb) lb.textContent = toDep>0 ? '🕒 乗る電車' : '🚃 乗車中';
   let t='';
-  if(toDep>0) t='電車到着まで あと '+fmtLeft(toDep);
+  if(toDep>0) t='出発まで あと '+fmtLeft(toDep);
   else if(pinned.a!=null){
     const toArr=pinned.a*60-now;
     t = toArr>0 ? '到着まで あと '+fmtLeft(toArr)+(pinned.est?'（頃）':'') : '到着予定時刻を過ぎました';
