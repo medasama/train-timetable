@@ -477,7 +477,9 @@ function tickPinned(){
 
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function isNewYear(d){const m=d.getMonth()+1, day=d.getDate(); return (m===12&&day>=30)||(m===1&&day<=3);}
-function autoHoliday(d){const w=d.getDay(); return w===0||w===6||isNationalHoliday(d)||isNewYear(d);}
+// 年末年始で土休日ダイヤになる追加の日（年によって変わる。YYYY-MM-DD）
+const EXTRA_HOLIDAY_DATES=new Set(['2026-12-29','2027-01-04']); // 2026-27年末年始：12/29〜1/4は土休日ダイヤ
+function autoHoliday(d){const w=d.getDay(); return w===0||w===6||isNationalHoliday(d)||isNewYear(d)||EXTRA_HOLIDAY_DATES.has(ymd(d));}
 
 // 0〜3時台は前日のダイヤの続き（24時以降）として扱う
 function serviceNow(){
