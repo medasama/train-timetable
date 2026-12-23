@@ -278,6 +278,7 @@
   .leg-btn{min-height:0;height:var(--btn-h,60px);transition:height .25s ease;}
   /* 区間を選んでいる間は、選んだボタンだけ大きく（ほかは少し小さく） */
   .section .leg-btn.active,body.has-sel .section .leg-btn.dest{height:84px;}
+  .section .leg-btn.dest .to,.leg-line .chip.leg.dest .t{display:none;}
   body.has-sel .section .leg-btn.dest .from{font-size:18px;}
   .section .leg-btn.active .from{font-size:19px;}
   .section .leg-btn.active .to{font-size:13px;}
@@ -568,7 +569,7 @@ function buildButtons(){
       html+='<div class="route-row">'+'<div class="mk home">'+HOME_SVG+'自宅</div>'+[ls[i],ls[i+1]].map((l,k)=>{
         const pending=!DATA[l.id];
         return '<div class="leg-btn '+sec+(pending?' pending':'')+'" data-id="'+l.id+'" onclick="selectLeg(\''+l.id+'\')">'+
-          '<div class="from">'+l.from+'発</div><div class="to">→ '+l.to+'</div></div>';
+          '<div class="from" data-dep="'+l.from+'発" data-arr="'+l.from+'行き">'+l.from+'発</div><div class="to">→ '+l.to+'</div></div>';
       }).join('<div class="rail"><div class="track"></div><div class="runner">'+RUNNER_SVG+'</div></div>')+'<div class="mk '+city.cls+'">'+city.svg+city.label+'</div></div>';
     }
     html+='</div>';
@@ -587,13 +588,15 @@ function selectLeg(id){
 // 進行方向の表示：選んだ段の線路に、行き先へ向かって走る電車を出し、行き先側のボタンに「到着」を付ける
 function showDirection(id){
   document.querySelectorAll('.route-row').forEach(r=>r.classList.remove('dir-right','dir-left'));
-  document.querySelectorAll('.leg-btn').forEach(b=>b.classList.remove('dest'));
+  document.querySelectorAll('.leg-btn').forEach(b=>{ b.classList.remove('dest'); const f=b.querySelector('.from'); if(f&&f.dataset.dep) f.textContent=f.dataset.dep; });
   if(!id) return;
   const btn=document.querySelector('.leg-btn[data-id="'+id+'"]'); if(!btn) return;
   const row=btn.closest('.route-row'); const btns=[...row.querySelectorAll('.leg-btn')];
   const k=btns.indexOf(btn);
   row.classList.add(k===0?'dir-right':'dir-left');
-  if(btns[1-k]) btns[1-k].classList.add('dest');
+  // 到着側のボタンは「◯◯行き」の表示にする
+  const dest=btns[1-k];
+  if(dest){ dest.classList.add('dest'); const f=dest.querySelector('.from'); if(f&&f.dataset.arr) f.textContent=f.dataset.arr; }
 }
 
 // 遅れの大きさ → 色の強さ
@@ -803,7 +806,7 @@ function pBuild(){
     const ls=LEGS.filter(l=>l.sec===sec);
     for(let i=0;i<ls.length;i+=2){
       h+='<div class="leg-line">'+mk(HOME_SVG,'自宅','home')+[ls[i],ls[i+1]].map(l=>
-        '<button class="chip leg '+sec+(P.leg===l.id?' on':'')+((P.leg!==l.id&&(P.leg===ls[i].id||P.leg===ls[i+1].id))?' dest':'')+'" onclick="pSetLeg(\''+l.id+'\')"><span class="f">'+l.from+'発</span><span class="t">→ '+l.to+'</span></button>').join('')+city[sec][i/2]+'</div>';
+        '<button class="chip leg '+sec+(P.leg===l.id?' on':'')+((P.leg!==l.id&&(P.leg===ls[i].id||P.leg===ls[i+1].id))?' dest':'')+'" onclick="pSetLeg(\''+l.id+'\')"><span class="f">'+l.from+((P.leg!==l.id&&(P.leg===ls[i].id||P.leg===ls[i+1].id))?'行き':'発')+'</span><span class="t">→ '+l.to+'</span></button>').join('')+city[sec][i/2]+'</div>';
     }
     h+='</div>';
   });
