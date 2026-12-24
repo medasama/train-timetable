@@ -114,6 +114,11 @@
   .tr .right{text-align:right;font-size:12px;color:var(--green);font-weight:bold;white-space:nowrap;}
   .tr.first .t{color:var(--red);}
   .tr.overtaken{opacity:0.72;}
+  /* 遅れているので、まだ乗れるかもしれない発車時刻すぎの電車 */
+  .tr.maybe{background:#f4f5f7;}
+  .tr.maybe .t,.tr.maybe .tag,.tr.maybe .dst,.tr.maybe .arrt{opacity:0.55;}
+  .tr.maybe .note{display:block;margin-top:1px;}
+  .tr.maybe .right{color:var(--muted);}
   .tr.best-row{background:#fdf1f1;}
   .tr.best-row .t{color:var(--red);}
   .tr .note{color:#b25f00;}
@@ -312,7 +317,7 @@
 
 <div class="foot">
   JR：2026年10月3日改正ダイヤ（JRおでかけネット、2026年12月取得）／阪急：駅時刻表PDF（2026年12月取得）<br>
-  時刻は時刻表どおりで、遅れは反映されません。上の運行情報ボタンは路線ごとの遅延の有無のみ（JRは列車走行位置の運行情報、阪急は20分以上の遅れのみ掲載）。
+  時刻は時刻表どおりで、遅れは反映されません（JRが3分以上遅れているときは、発車時刻をすぎた電車も目安として薄い色で一覧に残します）。上の運行情報ボタンは路線ごとの遅延の有無のみ（JRは列車走行位置の運行情報、阪急は20分以上の遅れのみ掲載）。
 </div>
 
 <div class="sheet-bg" id="sheetBg" onclick="closePlanner()"></div>
@@ -636,6 +641,19 @@ function alertFor(leg){
   return null;
 }
 
+// 遅れているJRの、発車時刻をすぎてもまだ来ていないかもしれない電車。種別ごとの最大の遅れの分だけさかのぼる（目安）
+const LATE_MIN=3, LATE_COUNT=4;   // 何分以上の遅れから出すか／最大何本まで出すか
+function lateBy(leg,ty){
+  const dl=leg.sec==='jr'&&lineStatus.jr&&lineStatus.jr.delay; if(!dl) return 0;
+  // 大阪発は手前の範囲が新大阪までと短いので、同じ西行きを広く見ている芦屋発の値を使う
+  const d=dl[leg.id==='jr_osk_ash'?'jr_ash_sno':leg.id];
+  const x=d&&d.types&&d.types[ty];
+  return x&&x.max>=LATE_MIN ? x.max : 0;
+}
+function lateRows(leg,rows,min){
+  return rows.filter(r=>r.d<min&&r.d+lateBy(leg,r.ty)>=min).slice(-LATE_COUNT);
+}
+
 function clearLeg(){
   selected=null; lastUp=[];
   document.querySelectorAll('.leg-btn').forEach(b=>b.classList.remove('active'));
@@ -679,10 +697,11 @@ function render(){
   const leg=LEGS.find(l=>l.id===selected);
   let rows=DATA[leg.id][hol?'h':'w'].filter(r=>!r.irr||irrOK(day));
   const up=rows.filter(r=>r.d>=min).slice(0,7);
-  lastUp=up;
+  const late=lateRows(leg,rows,min);
+  lastUp=late.concat(up);   // 画面に並ぶ順（タップした行の番号と合わせる）
   const res=document.getElementById('result');
   const closeRow='<div class="close-row"><span class="list-head">▼ 時刻の一覧（'+leg.from+' → '+leg.to+'）</span><button class="close-btn" onclick="clearLeg()">✕ 閉じる</button></div>';
-  if(!up.length){ res.innerHTML=closeRow+'<div class="no-train">本日の運転は終了しました</div>'; return; }
+  if(!lastUp.length){ res.innerHTML=closeRow+'<div class="no-train">本日の運転は終了しました</div>'; return; }
 
   // x が r より「はっきり」先に着くか。どちらかが推定（頃）のときは、1分差以内はほぼ同時とみなす
   const beats=(x,r)=>x.a!=null&&r.a!=null&&(x.a<r.a)&&((x.est||r.est)?r.a-x.a>=2:true);
@@ -699,10 +718,21 @@ function render(){
   const next=up[0];
   if(best && best!==next){
     const gain=(next.a!=null)?next.a-best.a:null;
-    html+='<div class="wait-tip" onclick="pinTrain('+up.indexOf(best)+')"><span class="dep">'+fmt(best.d)+'の'+best.ty+'</span>を待つと'+leg.arrAt+' '+fmt(best.a)+(best.est?'頃':'')+'着'+
+    html+='<div class="wait-tip" onclick="pinTrain('+lastUp.indexOf(best)+')"><span class="dep">'+fmt(best.d)+'の'+best.ty+'</span>を待つと'+leg.arrAt+' '+fmt(best.a)+(best.est?'頃':'')+'着'+
       '<span class="sub">次の'+fmt(next.d)+'発'+next.ty+(gain!=null?'より'+gain+'分早い':'より先に着く')+'</span></div>';
   }
   html+='<div class="list">';
+  late.forEach((r,i)=>{
+    const dest=(r.to||leg.defDest);
+    const isPin=pinned&&pinned.leg===leg.id&&pinned.d===r.d;
+    html+='<div class="tr maybe'+(isPin?' pinned-row '+leg.sec:'')+'" onclick="pinTrain('+i+')">'+
+      '<div class="t">'+fmt(r.d)+'</div>'+
+      '<div class="info"><div class="line1">'+typeTag(leg.sec,r.ty)+(r.sub?'<span class="tag sub">'+r.sub+'</span>':'')+
+        '<span class="dst">'+(dest?dest+'行':'')+'</span></div>'+
+        '<div class="line2">'+(r.a!=null?'<span class="arrt">'+leg.arrAt+' '+fmt(r.a)+(r.est?'頃':'')+'着</span> ':'')+
+        '<span class="note">最大'+lateBy(leg,r.ty)+'分遅れ・まだ乗れるかも</span></div></div>'+
+      '<div class="right">'+(min-r.d)+'分前</div></div>';
+  });
   up.forEach((r,i)=>{
     const wait=r.d-min;
     // 後から出る電車の方が先に着くか
@@ -711,7 +741,7 @@ function render(){
     if(later){ for(let k=notes.length-1;k>=0;k--){ if(notes[k].includes('後の')) notes.splice(k,1); } notes.push(fmt(later.d)+'発の'+later.ty+'が先着'); }
     const dest=(r.to||leg.defDest);
     const isPin=pinned&&pinned.leg===leg.id&&pinned.d===r.d;
-    html+='<div class="tr'+(i===0?' first':'')+(later?' overtaken':'')+(r===best&&i>0?' best-row':'')+(isPin?' pinned-row '+leg.sec:'')+'" onclick="pinTrain('+i+')">'+
+    html+='<div class="tr'+(i===0?' first':'')+(later?' overtaken':'')+(r===best&&i>0?' best-row':'')+(isPin?' pinned-row '+leg.sec:'')+'" onclick="pinTrain('+(late.length+i)+')">'+
       '<div class="t">'+fmt(r.d)+'</div>'+
       '<div class="info"><div class="line1">'+typeTag(leg.sec,r.ty)+(r.sub?'<span class="tag sub">'+r.sub+'</span>':'')+
         '<span>'+(dest?dest+'行':'')+'</span>'+(r===best?'<span class="tag best-tag">先着</span>':'')+'</div>'+
